@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Live Map Tracker</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif
+    }
+
+    body {
+      height: 100vh;
+      overflow: hidden
+    }
+
+    #map {
+      height: 100vh;
+      width: 100vw
+    }
+
+    /* ---- TOP PANEL ---- */
+    #topPanel {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      width: 95%;
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px
+    }
+
+    /* Search */
+    #searchWrap {
+      position: relative
+    }
+
+    #searchBox {
+      display: flex;
+      align-items: center;
+      background: #fff;
+      border-radius: 28px;
+      padding: 9px 16px;
+      gap: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, .18);
+      border: 2px solid transparent;
+      transition: .2s
+    }
+
+    #searchBox:focus-within {
+      border-color: #2563eb;
+      box-shadow: 0 4px 24px rgba(37, 99, 235, .25)
+    }
+
+    #searchBox i {
+      color: #2563eb;
+      font-size: .95rem;
+      flex-shrink: 0
+    }
+
+    #searchInput {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: .93rem;
+      color: #0f172a;
+      background: transparent
+    }
+
+    #searchInput::placeholder {
+      color: #94a3b8
+    }
+
+    #clearBtn {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      display: none;
+      font-size: .85rem;
+      padding: 2px 4px
+    }
+
+    /* Dropdown */
+    #dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .2);
+      max-height: 260px;
+      overflow-y: auto;
+      display: none;
+      border: 1px solid #e2e8f0;
+      z-index: 1002
+    }
+
+    .dItem {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      transition: .15s
+    }
+
+    .dItem:last-child {
+      border-bottom: none
+    }
+
+    .dItem:hover {
+      background: #f8fafc
+    }
+
+    .dItem i {
+      color: #2563eb;
+      font-size: 1rem;
+      flex-shrink: 0
+    }
+
+    .dName {
+      font-size: .87rem;
+      font-weight: 600;
+      color: #0f172a;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis
+    }
+
+    .dSub {
+      font-size: .74rem;
+      color: #64748b;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis
+    }
+
+    /* Vehicle Strip */
+    #vehicleStrip {
+      background: rgba(255, 255, 255, .97);
+      border-radius: 16px;
+      padding: 7px 10px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, .12);
+      scrollbar-width: none
+    }
+
+    #vehicleStrip::-webkit-scrollbar {
+      display: none
+    }
+
+    .vBtn {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1.5px solid transparent;
+      background: #f1f5f9;
+      color: #475569;
+      font-size: .78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: .2s;
+      white-space: nowrap
+    }
+
+    .vBtn:hover {
+      background: #e2e8f0
+    }
+
+    .vBtn.on {
+      background: #2563eb;
+      color: #fff;
+      border-color: #1d4ed8;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, .35)
+    }
+
+    /* Mode Bar */
+    #modeBar {
+      display: flex;
+      gap: 8px
+    }
+
+    .mBtn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 20px;
+      border: 1.5px solid #e5e7eb;
+      background: #fff;
+      color: #374151;
+      font-size: .8rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+      transition: .2s
+    }
+
+    .mBtn:hover {
+      background: #f3f4f6
+    }
+
+    .mBtn.on {
+      background: #10b981;
+      color: #fff;
+      border-color: #10b981;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, .3)
+    }
+
+    #clearModeBtn {
+      flex: 0 0 auto;
+      padding: 8px 14px;
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fecaca
+    }
+
+    #clearModeBtn:hover {
+      background: #fca5a5
+    }
+
+    /* Status bar */
+    #statusBar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, .97);
+      border-radius: 28px;
+      padding: 7px 16px;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, .1);
+      font-size: .82rem;
+      color: #1f2937;
+      font-weight: 500
+    }
+
+    #statusRow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden
+    }
+
+    #dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #f59e0b;
+      flex-shrink: 0
+    }
+
+    #dot.ok {
+      background: #10b981;
+      animation: blink 1.5s infinite
+    }
+
+    #dot.err {
+      background: #ef4444
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1)
+      }
+
+      50% {
+        opacity: .4;
+        transform: scale(1.4)
+      }
+    }
+
+    #statusMsg {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    #meBtn {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 16px;
+      border: 1.5px solid #e5e7eb;
+      background: #fff;
+      color: #374151;
+      font-size: .78rem;
+      font-weight: 600;
+      cursor: pointer
+    }
+
+    #meBtn:hover {
+      background: #f1f5f9
+    }
+
+    /* Tip */
+    #tip {
+      display: none;
+      background: #eff6ff;
+      border: 1px dashed #93c5fd;
+      color: #1e40af;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: .8rem;
+      text-align: center
+    }
+
+    /* ---- RESULT CARD ---- */
+    #card {
+      display: none;
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 95%;
+      max-width: 580px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, .98);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, .22);
+      z-index: 1000;
+      flex-direction: column;
+      gap: 12px;
+      animation: slideUp .3s ease-out;
+      scrollbar-width: thin;
+    }
+
+    /* Place Photo Hero */
+    #placeHero {
+      display: none;
+      flex-direction: column;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    }
+    #placeImgWrap {
+      position: relative;
+      width: 100%;
+      height: 150px;
+      background: #0f172a;
+      overflow: hidden;
+    }
+    #placeImg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform .3s ease;
+      display: block;
+    }
+    #placeImg:hover {
+      transform: scale(1.03);
+    }
+    #placeImgBadge {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: .78rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 6px rgba(0,0,0,.35);
+      max-width: 90%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #placeImgBadge i { color: #38bdf8; }
+    #placeDesc {
+      padding: 8px 12px;
+      font-size: .78rem;
+      color: #475569;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    @keyframes slideUp {
+      from {
+        transform: translate(-50%, 20px);
+        opacity: 0
+      }
+
+      to {
+        transform: translate(-50%, 0);
+        opacity: 1
+      }
+    }
+
+    #cardHead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center
+    }
+
+    #cardTitle {
+      font-size: .8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #475569;
+      letter-spacing: .4px;
+      display: flex;
+      align-items: center;
+      gap: 6px
+    }
+
+    #closeCard {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 2px 6px
+    }
+
+    #closeCard:hover {
+      color: #374151
+    }
+
+    /* Metrics */
+    #metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px
+    }
+
+    .mBox {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 14px
+    }
+
+    .mLbl {
+      font-size: .7rem;
+      color: #64748b;
+      font-weight: 700;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 5px
+    }
+
+    .mVal {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin-top: 4px
+    }
+
+    .mSub {
+      font-size: .74rem;
+      font-weight: 600;
+      margin-top: 2px
+    }
+
+    /* Simulation */
+    #simPanel {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px
+    }
+
+    #simRow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center
+    }
+
+    #simBtns {
+      display: flex;
+      gap: 6px
+    }
+
+    .sBtn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: none;
+      font-size: .8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: .2s
+    }
+
+    #playBtn {
+      background: #10b981;
+      color: #fff
+    }
+
+    #playBtn:hover {
+      background: #059669
+    }
+
+    #resetBtn {
+      background: #e2e8f0;
+      color: #475569
+    }
+
+    #resetBtn:hover {
+      background: #cbd5e1
+    }
+
+    #speedBtns {
+      display: flex;
+      gap: 4px;
+      align-items: center
+    }
+
+    .spd {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: none;
+      font-size: .74rem;
+      font-weight: 700;
+      color: #475569;
+      background: #e2e8f0;
+      cursor: pointer
+    }
+
+    .spd.on {
+      background: #2563eb;
+      color: #fff
+    }
+
+    #track {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden
+    }
+
+    #fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #10b981);
+      transition: width .1s linear
+    }
+
+    #simStats {
+      display: flex;
+      gap: 12px;
+      font-size: .77rem;
+      font-weight: 600;
+      color: #475569
+    }
+
+    #simStats span {
+      display: flex;
+      align-items: center;
+      gap: 4px
+    }
+
+    /* ---- DIRECTIONS PANEL ---- */
+    #dirPanel {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden
+    }
+
+    #dirToggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: .82rem;
+      font-weight: 700;
+      color: #374151;
+    }
+
+    #dirToggle:hover {
+      background: #f1f5f9
+    }
+
+    #dirToggle .dtLeft {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #2563eb
+    }
+
+    #dirToggle .dtLeft i {
+      font-size: .88rem
+    }
+
+    #dirToggle .dtArrow {
+      font-size: .7rem;
+      color: #94a3b8;
+      transition: transform .25s
+    }
+
+    #dirToggle.open .dtArrow {
+      transform: rotate(180deg)
+    }
+
+    #dirCount {
+      font-size: .74rem;
+      font-weight: 600;
+      color: #64748b;
+      margin-left: 4px
+    }
+
+    #dirList {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height .35s ease;
+      border-top: 0px solid #e2e8f0
+    }
+
+    #dirList.open {
+      max-height: 240px;
+      overflow-y: auto;
+      border-top: 1px solid #e2e8f0
+    }
+
+    .dirItem {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      transition: background .15s
+    }
+
+    .dirItem:last-child {
+      border-bottom: none
+    }
+
+    .dirItem.active {
+      background: #eff6ff;
+      border-left: 3px solid #2563eb
+    }
+
+    .dirItem.done {
+      opacity: .45
+    }
+
+    .dirIcon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #374151;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .8rem;
+      flex-shrink: 0;
+      margin-top: 1px
+    }
+
+    .dirItem.active .dirIcon {
+      background: #2563eb;
+      color: #fff
+    }
+
+    .dirText {
+      flex: 1;
+      min-width: 0
+    }
+
+    .dirInstr {
+      font-size: .8rem;
+      font-weight: 600;
+      color: #0f172a;
+      line-height: 1.3
+    }
+
+    .dirItem.active .dirInstr {
+      color: #1d4ed8
+    }
+
+    .dirDist {
+      font-size: .72rem;
+      color: #64748b;
+      margin-top: 2px
+    }
+
+    .dirNoRoad {
+      padding: 12px 14px;
+      font-size: .8rem;
+      color: #64748b;
+      text-align: center
+    }
+
+    /* Markers */
+    .pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, .3);
+      border: 2px solid #fff
+    }
+
+    .pinA {
+      background: #10b981
+    }
+
+    .pinB {
+      background: #ef4444
+    }
+
+    .vPin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 18px;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .3), 0 4px 14px rgba(0, 0, 0, .4)
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- TOP PANEL -->
+  <div id="topPanel">
+
+    <!-- 1. Search Bar -->
+    <div id="searchWrap">
+      <div id="searchBox">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input id="searchInput" type="text" placeholder="Search city, address or place... (e.g. Colombo, Kandy)"
+          autocomplete="off" />
+        <button id="clearBtn" onclick="clearSearch()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="dropdown"></div>
+    </div>
+
+    <!-- 2. Vehicle Strip -->
+    <div id="vehicleStrip">
+      <button class="vBtn on" data-v="car"> <i class="fa-solid fa-car"></i> Car</button>
+      <button class="vBtn" data-v="van"> <i class="fa-solid fa-van-shuttle"></i> Van</button>
+      <button class="vBtn" data-v="bus"> <i class="fa-solid fa-bus"></i> Bus</button>
+      <button class="vBtn" data-v="bicycle"> <i class="fa-solid fa-bicycle"></i> Bicycle</button>
+      <button class="vBtn" data-v="foot"> <i class="fa-solid fa-person-walking"></i>Foot</button>
+      <button class="vBtn" data-v="train"> <i class="fa-solid fa-train"></i> Train</button>
+      <button class="vBtn" data-v="helicopter"> <i class="fa-solid fa-helicopter"></i> Helicopter</button>
+      <button class="vBtn" data-v="plane"> <i class="fa-solid fa-plane-departure"></i>Plane</button>
+    </div>
+
+    <!-- 3. Mode Bar -->
+    <div id="modeBar">
+      <button class="mBtn on" id="btn1" onclick="setMode('gps')">
+        <i class="fa-solid fa-route"></i> From My Location
+      </button>
+      <button class="mBtn" id="btn2" onclick="setMode('two')">
+        <i class="fa-solid fa-arrows-left-right"></i> Pick 2 Places
+      </button>
+      <button class="mBtn" id="clearModeBtn" onclick="resetAll()">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+    </div>
+
+    <!-- 4. Status Bar -->
+    <div id="statusBar">
+      <div id="statusRow">
+        <span id="dot"></span>
+        <span id="statusMsg">Waiting for GPS...</span>
+      </div>
+      <button id="meBtn" onclick="goToMe()"><i class="fa-solid fa-location-crosshairs"></i> Me</button>
+    </div>
+
+    <!-- 5. Instruction Tip -->
+    <div id="tip"></div>
+  </div>
+
+  <!-- RESULT CARD -->
+  <div id="card">
+    <div id="cardHead">
+      <span id="cardTitle"><i class="fa-solid fa-compass"></i> Travel Details</span>
+      <button id="closeCard" onclick="resetAll()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- Destination Place Photo & Bio -->
+    <div id="placeHero">
+      <div id="placeImgWrap">
+        <img id="placeImg" src="" alt="Place photo" />
+        <div id="placeImgBadge"><i class="fa-solid fa-camera"></i> <span id="placeImgTitle">Destination</span></div>
+      </div>
+      <div id="placeDesc"></div>
+    </div>
+
+    <div id="metrics">
+      <div class="mBox">
+        <div class="mLbl" id="timeLbl"><i class="fa-solid fa-stopwatch"></i> Travel Time</div>
+        <div class="mVal" id="timeVal">--</div>
+        <div class="mSub" id="etaVal" style="color:#10b981">ETA: --</div>
+      </div>
+      <div class="mBox">
+        <div class="mLbl" id="distLbl"><i class="fa-solid fa-road"></i> Distance</div>
+        <div class="mVal" id="distVal">--</div>
+        <div class="mSub" id="spdVal" style="color:#64748b">Avg Speed: --</div>
+      </div>
+    </div>
+
+    <!-- Directions Panel -->
+    <div id="dirPanel">
+      <button id="dirToggle" onclick="toggleDirPanel()">
+        <span class="dtLeft"><i class="fa-solid fa-list-ol"></i> Turn-by-Turn Directions<span
+            id="dirCount"></span></span>
+        <i class="fa-solid fa-chevron-down dtArrow"></i>
+      </button>
+      <div id="dirList"></div>
+    </div>
+
+    <div id="simPanel">
+      <div id="simRow">
+        <div id="simBtns">
+          <button class="sBtn" id="playBtn" onclick="toggleSim()"><i class="fa-solid fa-play"></i> Start Trip</button>
+          <button class="sBtn" id="resetBtn" onclick="resetSim()"><i class="fa-solid fa-rotate-left"></i></button>
+        </div>
+        <div id="speedBtns">
+          <span style="font-size:.72rem;color:#64748b;font-weight:600">Speed:</span>
+          <button class="spd on" onclick="setSpd(1,this)">1x</button>
+          <button class="spd" onclick="setSpd(3,this)">3x</button>
+          <button class="spd" onclick="setSpd(10,this)">10x</button>
+        </div>
+      </div>
+      <div id="track">
+        <div id="fill"></div>
+      </div>
+      <div id="simStats">
+        <span id="sSpeed"><i class="fa-solid fa-gauge-high"></i> 0 km/h</span>
+        <span id="sLeft"><i class="fa-solid fa-hourglass-half"></i> --</span>
+        <span id="sPct" style="margin-left:auto">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div id="map"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    // ===== VEHICLE PROFILES =====
+    const VEHICLES = {
+      car: { name: 'Car', icon: 'fa-solid fa-car', speed: 55, delay: 0, mult: 1, type: 'road', color: '#2563eb', w: 5, dash: null },
+      van: { name: 'Van', icon: 'fa-solid fa-van-shuttle', speed: 48, delay: 0, mult: 1, type: 'road', color: '#0284c7', w: 5, dash: null },
+      bus: { name: 'Bus', icon: 'fa-solid fa-bus', speed: 32, delay: 5, mult: 1, type: 'road', color: '#d97706', w: 5, dash: null },
+      bicycle: { name: 'Bicycle', icon: 'fa-solid fa-bicycle', speed: 16, delay: 0, mult: 1, type: 'road', color: '#059669', w: 4, dash: null },
+      foot: { name: 'Foot', icon: 'fa-solid fa-person-walking', speed: 4.8, delay: 0, mult: 1, type: 'road', color: '#10b981', w: 4, dash: '6,8' },
+      train: { name: 'Train', icon: 'fa-solid fa-train', speed: 75, delay: 10, mult: 1.15, type: 'rail', color: '#dc2626', w: 5, dash: '12,6' },
+      helicopter: { name: 'Helicopter', icon: 'fa-solid fa-helicopter', speed: 220, delay: 6, mult: 1, type: 'flight', color: '#eab308', w: 4, dash: '8,6' },
+      plane: { name: 'Plane', icon: 'fa-solid fa-plane-departure', speed: 800, delay: 30, mult: 1, type: 'flight', color: '#8b5cf6', w: 4, dash: '10,6' }
+    };
+
+    // ===== MAP =====
+    const map = L.map('map').setView([6.927, 79.861], 13);
+    const tiles = {
+      osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }).addTo(map),
+      street: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        { attribution: '&copy; Esri', maxZoom: 19 }),
+      satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { attribution: '&copy; Esri', maxZoom: 19 }),
+      topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+        { attribution: '&copy; OpenTopoMap', maxZoom: 17 })
+    };
+    L.control.layers({
+      '🗺️ OpenStreetMap': tiles.osm,
+      '🏙️ Esri Street': tiles.street,
+      '🛰️ Satellite': tiles.satellite,
+      '⛰️ Topo': tiles.topo
+    }, {}, { position: 'bottomright' }).addTo(map);
+
+    // ===== STATE =====
+    let vehicle = 'car';
+    let mode = 'gps';
+    let ptA = null, ptB = null;
+    let mrkA = null, mrkB = null, userMrk = null, accCircle = null, routeLine = null, simMrk = null;
+    let routeCoords = [];
+    let roadDist = 0, directDist = 0;
+    let userPos = null;
+    let routeSteps = [];   // OSRM turn-by-turn steps
+    let firstFix = true;
+    let stepCumDist = [];  // cumulative dist (m) at each step start
+    let dirOpen = false;   // directions panel open state
+
+    // ===== VEHICLE BUTTON EVENTS =====
+    document.querySelectorAll('.vBtn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.vBtn').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
+        vehicle = btn.dataset.v;
+        const v = VEHICLES[vehicle];
+        // Update card title
+        document.getElementById('cardTitle').innerHTML = `<i class="${v.icon}"></i> ${v.name} Trip Details`;
+        // If route already calculated, update metrics
+        if (ptA && ptB) updateMetrics();
+      });
+    });
+
+    // ===== SEARCH =====
+    let searchTimer = null;
+    const searchInput = document.getElementById('searchInput');
+    const clearBtn = document.getElementById('clearBtn');
+    const dropdown = document.getElementById('dropdown');
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim();
+      clearBtn.style.display = q ? 'block' : 'none';
+      clearTimeout(searchTimer);
+      if (q.length < 2) { dropdown.style.display = 'none'; return; }
+      searchTimer = setTimeout(() => doSearch(q), 250);
+    });
+
+    searchInput.addEventListener('keydown', e => {
+      if (e.key === 'Escape') clearSearch();
+    });
+
+    async function doSearch(q) {
+      // Try coordinate input like "6.9271, 79.8612"
+      const coordRe = /^([-\d.]+)\s*,\s*([-\d.]+)$/;
+      const m = q.match(coordRe);
+      if (m) {
+        showDropdown([{ name: `${parseFloat(m[1]).toFixed(4)}, ${parseFloat(m[2]).toFixed(4)}`, sub: 'Custom Coordinates', lat: +m[1], lng: +m[2] }]);
+        return;
+      }
+
+      try {
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`);
+        const d = await r.json();
+        if (!d.results || d.results.length === 0) {
+          dropdown.innerHTML = '<div style="padding:12px 16px;font-size:.85rem;color:#64748b">No results found</div>';
+          dropdown.style.display = 'block';
+          return;
+        }
+        const items = d.results.map(r => ({
+          name: r.name,
+          sub: [r.admin1, r.country].filter(Boolean).join(', '),
+          lat: r.latitude,
+          lng: r.longitude
+        }));
+        showDropdown(items);
+      } catch (e) {
+        dropdown.innerHTML = '<div style="padding:12px 16px;font-size:.85rem;color:#ef4444">Search failed. Check connection.</div>';
+        dropdown.style.display = 'block';
+      }
+    }
+
+    function showDropdown(items) {
+      dropdown.innerHTML = '';
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'dItem';
+        div.innerHTML = `<i class="fa-solid fa-location-dot"></i><div><div class="dName">${item.name}</div><div class="dSub">${item.sub}</div></div>`;
+        div.addEventListener('click', () => onSearchPick([item.lat, item.lng], item.name));
+        dropdown.appendChild(div);
+      });
+      dropdown.style.display = 'block';
+    }
+
+    let currentDestName = 'Destination';
+
+    function onSearchPick(latlng, name) {
+      dropdown.style.display = 'none';
+      searchInput.value = name;
+      currentDestName = name;
+
+      if (mode === 'gps') {
+        const start = userPos ? [userPos.lat, userPos.lng] : [6.927, 79.861];
+        ptA = start;
+        ptB = latlng;
+        setMrkA(ptA, 'My Location');
+        setMrkB(ptB, name);
+        calcRoute();
+        fetchPlacePhoto(ptB[0], ptB[1], name, mrkB);
+        setTip('');
+      } else {
+        if (!ptA) {
+          ptA = latlng;
+          setMrkA(ptA, name);
+          map.setView(latlng, 14);
+          fetchPlacePhoto(ptA[0], ptA[1], name, mrkA);
+          setTip(`📍 <b>Point A</b>: ${name}. Now search or click for <b>Point B</b>!`);
+        } else {
+          ptB = latlng;
+          setMrkB(ptB, name);
+          calcRoute();
+          fetchPlacePhoto(ptB[0], ptB[1], name, mrkB);
+          setTip('');
+        }
+      }
+    }
+
+    function clearSearch() {
+      searchInput.value = '';
+      clearBtn.style.display = 'none';
+      dropdown.style.display = 'none';
+    }
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#searchWrap')) dropdown.style.display = 'none';
+    });
+
+    // ===== MODE =====
+    function setMode(m) {
+      mode = m;
+      document.getElementById('btn1').classList.toggle('on', m === 'gps');
+      document.getElementById('btn2').classList.toggle('on', m === 'two');
+      clearPoints();
+
+      if (m === 'gps') {
+        if (userPos) {
+          ptA = [userPos.lat, userPos.lng];
+          setMrkA(ptA, 'My Location');
+          setTip('👉 Search above or click on map for destination');
+        } else {
+          setTip('⏳ Waiting for GPS... Allow location access then try again');
+        }
+      } else {
+        setTip('👉 Search above or click on map to set <b>Point A</b>');
+      }
+    }
+
+    function resetAll() {
+      clearPoints();
+      clearSearch();
+      setTip('');
+      document.getElementById('card').style.display = 'none';
+      const hero = document.getElementById('placeHero');
+      if (hero) hero.style.display = 'none';
+      mode = 'gps';
+      document.getElementById('btn1').classList.add('on');
+      document.getElementById('btn2').classList.remove('on');
+    }
+
+    function clearPoints() {
+      stopSim();
+      if (mrkA) { map.removeLayer(mrkA); mrkA = null; }
+      if (mrkB) { map.removeLayer(mrkB); mrkB = null; }
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      if (simMrk) { map.removeLayer(simMrk); simMrk = null; }
+      ptA = null; ptB = null;
+      routeCoords = [];
+      routeSteps = [];
+      stepCumDist = [];
+      roadDist = 0; directDist = 0;
+      document.getElementById('dirList').innerHTML = '';
+      document.getElementById('dirCount').textContent = '';
+      const hero = document.getElementById('placeHero');
+      if (hero) hero.style.display = 'none';
+      const img = document.getElementById('placeImg');
+      if (img) img.src = '';
+    }
+
+    // ===== MAP CLICK =====
+    map.on('click', e => {
+      const ll = [e.latlng.lat, e.latlng.lng];
+      if (mode === 'gps') {
+        if (!userPos) { alert('GPS not ready. Allow location or click "Me" button.'); return; }
+        ptA = [userPos.lat, userPos.lng];
+        ptB = ll;
+        currentDestName = 'Destination';
+        setMrkA(ptA, 'My Location');
+        setMrkB(ptB, 'Destination');
+        calcRoute();
+        fetchPlacePhoto(ptB[0], ptB[1], '', mrkB);
+      } else {
+        if (!ptA) {
+          ptA = ll;
+          setMrkA(ptA, 'Point A');
+          fetchPlacePhoto(ptA[0], ptA[1], '', mrkA);
+          setTip('👉 Now click or search for <b>Point B</b>');
+        } else if (!ptB) {
+          ptB = ll;
+          currentDestName = 'Point B';
+          setMrkB(ptB, 'Point B');
+          calcRoute();
+          fetchPlacePhoto(ptB[0], ptB[1], '', mrkB);
+          setTip('');
+        } else {
+          clearPoints();
+          ptA = ll;
+          setMrkA(ptA, 'Point A');
+          fetchPlacePhoto(ptA[0], ptA[1], '', mrkA);
+          setTip('👉 Now click or search for <b>Point B</b>');
+        }
+      }
+    });
+
+    // ===== MARKERS =====
+    function mkIcon(label, cls) {
+      return L.divIcon({ html: `<div class="pin ${cls}">${label}</div>`, className: '', iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -18] });
+    }
+
+    function setMrkA(ll, title) {
+      if (mrkA) map.removeLayer(mrkA);
+      mrkA = L.marker(ll, { icon: mkIcon('A', 'pinA'), draggable: true }).addTo(map)
+        .bindPopup(`<b>${title}</b><br>${ll[0].toFixed(4)}, ${ll[1].toFixed(4)}`);
+      mrkA.on('dragend', ev => {
+        ptA = [ev.target.getLatLng().lat, ev.target.getLatLng().lng];
+        fetchPlacePhoto(ptA[0], ptA[1], '', mrkA);
+        if (ptB) calcRoute();
+      });
+    }
+
+    function setMrkB(ll, title) {
+      if (mrkB) map.removeLayer(mrkB);
+      mrkB = L.marker(ll, { icon: mkIcon('B', 'pinB'), draggable: true }).addTo(map)
+        .bindPopup(`<b>${title}</b><br>${ll[0].toFixed(4)}, ${ll[1].toFixed(4)}`);
+      mrkB.on('dragend', ev => {
+        ptB = [ev.target.getLatLng().lat, ev.target.getLatLng().lng];
+        fetchPlacePhoto(ptB[0], ptB[1], currentDestName || 'Destination', mrkB);
+        if (ptA) calcRoute();
+      });
+    }
+
+    // ===== ROUTING =====
+    async function calcRoute() {
+      if (!ptA || !ptB) return;
+      directDist = L.latLng(ptA).distanceTo(L.latLng(ptB));
+
+      document.getElementById('timeVal').textContent = '…';
+      document.getElementById('distVal').textContent = '…';
+      document.getElementById('card').style.display = 'flex';
+
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${ptA[1]},${ptA[0]};${ptB[1]},${ptB[0]}?overview=full&geometries=geojson&steps=true`;
+        const res = await fetch(url);
+        const dat = await res.json();
+        if (dat.code === 'Ok' && dat.routes.length) {
+          roadDist = dat.routes[0].distance;
+          routeCoords = dat.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          routeSteps = dat.routes[0].legs[0].steps || [];
+        } else {
+          roadDist = directDist * 1.25;
+          routeCoords = [ptA, ptB];
+          routeSteps = [];
+        }
+      } catch {
+        roadDist = directDist * 1.25;
+        routeCoords = [ptA, ptB];
+        routeSteps = [];
+      }
+
+      updateMetrics();
+      // Reset directions on new route
+      renderDirections();
+    }
+
+    function updateMetrics() {
+      if (!ptA || !ptB) return;
+      const v = VEHICLES[vehicle];
+
+      let dist, coords;
+      if (v.type === 'flight') {
+        dist = directDist;
+        coords = bezierArc(ptA, ptB);
+        document.getElementById('distLbl').innerHTML = '<i class="fa-solid fa-plane"></i> Flight Distance';
+      } else if (v.type === 'rail') {
+        dist = directDist * v.mult;
+        coords = [ptA, ptB];
+        document.getElementById('distLbl').innerHTML = '<i class="fa-solid fa-train"></i> Rail Distance';
+      } else {
+        dist = roadDist || directDist * 1.25;
+        coords = routeCoords.length ? routeCoords : [ptA, ptB];
+        document.getElementById('distLbl').innerHTML = '<i class="fa-solid fa-road"></i> Road Distance';
+      }
+
+      routeCoords = coords;
+      const secs = (dist / (v.speed * 1000 / 3600)) + v.delay * 60;
+
+      document.getElementById('distVal').textContent = dist >= 1000 ? `${(dist / 1000).toFixed(2)} km` : `${Math.round(dist)} m`;
+      document.getElementById('timeVal').textContent = fmtTime(secs);
+      document.getElementById('spdVal').textContent = `Avg: ~${v.speed} km/h`;
+
+      const eta = new Date(Date.now() + secs * 1000);
+      document.getElementById('etaVal').textContent = `ETA: ${eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      document.getElementById('cardTitle').innerHTML = `<i class="${v.icon}"></i> ${v.name} Trip Details`;
+
+      drawRoute(coords, v);
+      resetSim();
+    }
+
+    function drawRoute(coords, v) {
+      if (routeLine) map.removeLayer(routeLine);
+      routeLine = L.polyline(coords, { color: v.color, weight: v.w, opacity: .9, dashArray: v.dash, lineJoin: 'round' }).addTo(map);
+      map.fitBounds(routeLine.getBounds(), { padding: [80, 80] });
+    }
+
+    function bezierArc(p1, p2, steps = 50) {
+      const pts = [];
+      const ml = (p1[0] + p2[0]) / 2, mg = (p1[1] + p2[1]) / 2;
+      const dl = p2[0] - p1[0], dg = p2[1] - p1[1];
+      const cl = ml - dg * 0.15, cg = mg + dl * 0.15;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        pts.push([(1 - t) * (1 - t) * p1[0] + 2 * (1 - t) * t * cl + t * t * p2[0], (1 - t) * (1 - t) * p1[1] + 2 * (1 - t) * t * cg + t * t * p2[1]]);
+      }
+      return pts;
+    }
+
+    function fmtTime(s) {
+      const m = Math.round(s / 60);
+      if (m < 60) return `~${Math.max(1, m)} min`;
+      const h = Math.floor(m / 60), rm = m % 60;
+      return rm ? `~${h}h ${rm}m` : `~${h}h`;
+    }
+
+    // ===== SIMULATION =====
+    let simRunning = false, simProg = 0, simSpd = 1, simRaf = null, simLast = null;
+
+    function setSpd(n, btn) {
+      simSpd = n;
+      document.querySelectorAll('.spd').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+    }
+
+    function toggleSim() {
+      if (!routeCoords.length) { alert('Calculate a route first!'); return; }
+      simRunning ? pauseSim() : startSim();
+    }
+
+    function startSim() {
+      simRunning = true;
+      const v = VEHICLES[vehicle];
+      document.getElementById('playBtn').innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
+      document.getElementById('playBtn').style.background = '#f59e0b';
+
+      if (!simMrk) {
+        simMrk = L.marker(routeCoords[0], {
+          icon: L.divIcon({
+            html: `<div class="vPin" style="background:${v.color}"><i class="${v.icon}"></i></div>`,
+            className: '', iconSize: [42, 42], iconAnchor: [21, 21]
+          }),
+          zIndexOffset: 1000
+        }).addTo(map);
+      }
+
+      simLast = performance.now();
+      simRaf = requestAnimationFrame(simStep);
+    }
+
+    function pauseSim() {
+      simRunning = false;
+      document.getElementById('playBtn').innerHTML = '<i class="fa-solid fa-play"></i> Resume';
+      document.getElementById('playBtn').style.background = '#10b981';
+      if (simRaf) cancelAnimationFrame(simRaf);
+    }
+
+    function stopSim() {
+      simRunning = false;
+      if (simRaf) cancelAnimationFrame(simRaf);
+      if (simMrk) { map.removeLayer(simMrk); simMrk = null; }
+      simProg = 0;
+      document.getElementById('fill').style.width = '0%';
+      document.getElementById('sPct').textContent = '0%';
+      document.getElementById('sSpeed').innerHTML = '<i class="fa-solid fa-gauge-high"></i> 0 km/h';
+      document.getElementById('sLeft').innerHTML = '<i class="fa-solid fa-hourglass-half"></i> --';
+      document.getElementById('playBtn').innerHTML = '<i class="fa-solid fa-play"></i> Start Trip';
+      document.getElementById('playBtn').style.background = '#10b981';
+      document.getElementById('playBtn').onclick = toggleSim;
+    }
+
+    function resetSim() { stopSim(); }
+
+    function simStep(ts) {
+      if (!simRunning) return;
+      const dt = ts - simLast; simLast = ts;
+      const v = VEHICLES[vehicle];
+      const totalM = roadDist || directDist || 5000;
+      const baseSecs = Math.max(10, totalM / (v.speed * 1000 / 3600));
+      const animSecs = Math.min(60, Math.max(15, baseSecs * 0.15)) / simSpd;
+
+      simProg += (dt / 1000) / animSecs;
+      if (simProg >= 1) {
+        simProg = 1;
+        updateSimDisplay(1);
+        simRunning = false;
+        document.getElementById('playBtn').innerHTML = '<i class="fa-solid fa-rotate-right"></i> Restart';
+        document.getElementById('playBtn').onclick = () => { resetSim(); startSim(); };
+        if (simMrk) simMrk.bindPopup('<b>🎉 Arrived!</b>').openPopup();
+        return;
+      }
+
+      updateSimDisplay(simProg);
+      simRaf = requestAnimationFrame(simStep);
+    }
+
+    function updateSimDisplay(p) {
+      const n = routeCoords.length;
+      const ei = p * (n - 1);
+      const i = Math.floor(ei);
+      const f = ei - i;
+      const p1 = routeCoords[i];
+      const p2 = routeCoords[Math.min(i + 1, n - 1)];
+      const lat = p1[0] + (p2[0] - p1[0]) * f;
+      const lng = p1[1] + (p2[1] - p1[1]) * f;
+      const hdg = bearing(p1[0], p1[1], p2[0], p2[1]);
+
+      const v = VEHICLES[vehicle];
+      if (simMrk) {
+        simMrk.setLatLng([lat, lng]);
+        simMrk.setIcon(L.divIcon({
+          html: `<div class="vPin" style="background:${v.color};transform:rotate(${hdg}deg)"><i class="${v.icon}"></i></div>`,
+          className: '', iconSize: [42, 42], iconAnchor: [21, 21]
+        }));
+      }
+
+      const pct = Math.round(p * 100);
+      document.getElementById('fill').style.width = pct + '%';
+      document.getElementById('sPct').textContent = pct + '%';
+      document.getElementById('sSpeed').innerHTML = `<i class="fa-solid fa-gauge-high"></i> ${v.speed} km/h`;
+      const rem = Math.max(0, (roadDist || directDist || 0) * (1 - p));
+      document.getElementById('sLeft').innerHTML = `<i class="fa-solid fa-hourglass-half"></i> ${rem >= 1000 ? (rem / 1000).toFixed(1) + ' km left' : Math.round(rem) + ' m left'}`;
+      highlightStep(p);
+    }
+
+    function bearing(la1, ln1, la2, ln2) {
+      const R = Math.PI / 180;
+      const y = Math.sin((ln2 - ln1) * R) * Math.cos(la2 * R);
+      const x = Math.cos(la1 * R) * Math.sin(la2 * R) - Math.sin(la1 * R) * Math.cos(la2 * R) * Math.cos((ln2 - ln1) * R);
+      return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    }
+
+    // ===== DIRECTIONS PANEL =====
+    const MANEUVER_ICONS = {
+      'depart': 'fa-solid fa-play-circle',
+      'arrive': 'fa-solid fa-flag-checkered',
+      'turn-left': 'fa-solid fa-turn-left',
+      'turn-right': 'fa-solid fa-turn-right',
+      'turn-sharp left': 'fa-solid fa-turn-left',
+      'turn-sharp right': 'fa-solid fa-turn-right',
+      'turn-slight left': 'fa-solid fa-turn-left',
+      'turn-slight right': 'fa-solid fa-turn-right',
+      'turn-straight': 'fa-solid fa-arrow-up',
+      'merge': 'fa-solid fa-code-merge',
+      'roundabout': 'fa-solid fa-rotate-right',
+      'rotary': 'fa-solid fa-rotate-right',
+      'fork-left': 'fa-solid fa-turn-left',
+      'fork-right': 'fa-solid fa-turn-right',
+      'off ramp-left': 'fa-solid fa-turn-left',
+      'off ramp-right': 'fa-solid fa-turn-right',
+      'default': 'fa-solid fa-arrow-up'
+    };
+
+    function getStepIcon(step) {
+      const t = step.maneuver.type || '';
+      const m = step.maneuver.modifier || '';
+      const key = m ? `${t}-${m}` : t;
+      return MANEUVER_ICONS[key] || MANEUVER_ICONS[t] || MANEUVER_ICONS['default'];
+    }
+
+    function getStepText(step) {
+      const t = step.maneuver.type || '';
+      const m = step.maneuver.modifier || '';
+      const road = step.name ? ` onto <b>${step.name}</b>` : '';
+      if (t === 'depart') return `Start${road}`;
+      if (t === 'arrive') return `Arrive at destination`;
+      if (t === 'turn') {
+        const dir = m ? ` ${m}` : '';
+        return `Turn${dir}${road}`;
+      }
+      if (t === 'merge') return `Merge${road}`;
+      if (t === 'roundabout' || t === 'rotary') return `Enter roundabout${road}`;
+      if (t === 'fork') return `Keep ${m}${road}`;
+      if (t === 'off ramp') return `Take exit ${m}${road}`;
+      return m ? `${t} ${m}${road}` : `Continue${road}`;
+    }
+
+    function fmtDist(m) {
+      return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
+    }
+
+    function renderDirections() {
+      const v = VEHICLES[vehicle];
+      const list = document.getElementById('dirList');
+      const count = document.getElementById('dirCount');
+
+      // Non-road vehicles: show simple message
+      if (v.type !== 'road' || !routeSteps.length) {
+        list.innerHTML = `<div class="dirNoRoad"><i class="fa-solid fa-route" style="color:#94a3b8;margin-right:6px"></i>${v.type !== 'road' ? 'No road directions — direct route used for this vehicle type.' :
+            'Directions not available for this route.'
+          }</div>`;
+        count.textContent = '';
+        buildStepCumDist([]);
+        return;
+      }
+
+      // Build cumulative distance array
+      buildStepCumDist(routeSteps);
+
+      // Build HTML
+      count.textContent = ` · ${routeSteps.length} steps`;
+      list.innerHTML = '';
+      routeSteps.forEach((step, idx) => {
+        const div = document.createElement('div');
+        div.className = 'dirItem';
+        div.id = `dirStep${idx}`;
+        const icon = getStepIcon(step);
+        const text = getStepText(step);
+        const dist = step.distance > 0 ? fmtDist(step.distance) : '';
+        div.innerHTML = `
+      <div class="dirIcon"><i class="${icon}"></i></div>
+      <div class="dirText">
+        <div class="dirInstr">${text}</div>
+        ${dist ? `<div class="dirDist">${dist}</div>` : ''}
+      </div>`;
+        list.appendChild(div);
+      });
+    }
+
+    function buildStepCumDist(steps) {
+      stepCumDist = [];
+      let cum = 0;
+      steps.forEach(s => {
+        stepCumDist.push(cum);
+        cum += (s.distance || 0);
+      });
+    }
+
+    function toggleDirPanel() {
+      dirOpen = !dirOpen;
+      const btn = document.getElementById('dirToggle');
+      const list = document.getElementById('dirList');
+      btn.classList.toggle('open', dirOpen);
+      list.classList.toggle('open', dirOpen);
+    }
+
+    function highlightStep(p) {
+      if (!routeSteps.length) return;
+      const totalDist = roadDist || directDist || 1;
+      const travelledDist = totalDist * p;
+
+      let activeIdx = 0;
+      for (let i = stepCumDist.length - 1; i >= 0; i--) {
+        if (travelledDist >= stepCumDist[i]) { activeIdx = i; break; }
+      }
+
+      routeSteps.forEach((_, i) => {
+        const el = document.getElementById(`dirStep${i}`);
+        if (!el) return;
+        el.classList.toggle('active', i === activeIdx);
+        el.classList.toggle('done', i < activeIdx);
+      });
+
+      // Auto-scroll active step into view
+      if (dirOpen) {
+        const activeEl = document.getElementById(`dirStep${activeIdx}`);
+        if (activeEl) activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
+    // ===== PLACE PHOTOS & DETAILS (WIKIPEDIA) =====
+    let photoReqId = 0;
+
+    async function fetchPlacePhoto(lat, lng, name, targetMarker) {
+      const hero = document.getElementById('placeHero');
+      const img = document.getElementById('placeImg');
+      const titleEl = document.getElementById('placeImgTitle');
+      const descEl = document.getElementById('placeDesc');
+
+      const thisReq = ++photoReqId;
+      const cleanName = (name && name !== 'Destination' && name !== 'Point B' && name !== 'Point A') ? name.split(',')[0].trim() : '';
+
+      // Immediately show loading popup on the marker
+      if (targetMarker) {
+        targetMarker.bindPopup(`
+          <div style="text-align:center;min-width:180px;font-family:sans-serif;padding:6px">
+            <div style="color:#2563eb;font-size:0.8rem;margin-bottom:4px;display:flex;align-items:center;justify-content:center;gap:6px">
+              <i class="fa-solid fa-spinner fa-spin"></i> Finding location photo...
+            </div>
+            <b style="font-size:0.88rem;color:#0f172a">${cleanName || 'Selected Location'}</b><br/>
+            <span style="font-size:0.73rem;color:#64748b">${lat.toFixed(4)}, ${lng.toFixed(4)}</span>
+          </div>
+        `, { maxWidth: 260 }).openPopup();
+      }
+
+      let found = false;
+
+      // 1. Try search by title if cleanName provided (e.g. from search)
+      if (cleanName && cleanName.length >= 2) {
+        try {
+          const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(cleanName)}&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=600&exintro=1&explaintext=1&exchars=200&format=json&origin=*`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (thisReq !== photoReqId) return;
+          if (data && data.query && data.query.pages) {
+            const pages = data.query.pages;
+            for (let pid in pages) {
+              const p = pages[pid];
+              if (p && p.thumbnail && p.thumbnail.source) {
+                showPlacePhoto(p.title || cleanName, p.thumbnail.source, p.extract, lat, lng, targetMarker);
+                found = true;
+                break;
+              }
+            }
+          }
+        } catch(e) { }
+      }
+
+      // 2. Wikipedia Geosearch around coordinates (ggsradius=10000 max)
+      if (!found && lat && lng) {
+        try {
+          const geoUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}|${lng}&ggsradius=10000&ggslimit=8&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=600&exintro=1&explaintext=1&exchars=200&format=json&origin=*`;
+          const res = await fetch(geoUrl);
+          const data = await res.json();
+          if (thisReq !== photoReqId) return;
+          if (data && data.query && data.query.pages) {
+            const pages = data.query.pages;
+            for (let pid in pages) {
+              const p = pages[pid];
+              if (p && p.thumbnail && p.thumbnail.source) {
+                showPlacePhoto(p.title, p.thumbnail.source, p.extract, lat, lng, targetMarker);
+                found = true;
+                break;
+              }
+            }
+          }
+        } catch(e) { }
+      }
+
+      // 3. Fallback: Reverse Geocode via BigDataCloud to get locality/city, then query Wikipedia by city name!
+      if (!found && lat && lng) {
+        try {
+          const rUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`;
+          const rRes = await fetch(rUrl);
+          const rData = await rRes.json();
+          if (thisReq !== photoReqId) return;
+          const locName = rData.locality || rData.city || rData.principalSubdivision;
+          if (locName) {
+            const wUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(locName)}&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=600&exintro=1&explaintext=1&exchars=200&format=json&origin=*`;
+            const wRes = await fetch(wUrl);
+            const wData = await wRes.json();
+            if (thisReq !== photoReqId) return;
+            if (wData && wData.query && wData.query.pages) {
+              const pages = wData.query.pages;
+              for (let pid in pages) {
+                const p = pages[pid];
+                if (p && p.thumbnail && p.thumbnail.source) {
+                  showPlacePhoto(p.title || locName, p.thumbnail.source, p.extract, lat, lng, targetMarker);
+                  found = true;
+                  break;
+                }
+              }
+            }
+            if (!found && targetMarker) {
+              targetMarker.bindPopup(`
+                <div style="text-align:center;min-width:180px;font-family:sans-serif;padding:6px">
+                  <div style="font-size:1.2rem;color:#2563eb;margin-bottom:4px"><i class="fa-solid fa-map-pin"></i></div>
+                  <b style="font-size:0.92rem;color:#0f172a">${locName}</b><br/>
+                  <span style="font-size:0.75rem;color:#64748b">${rData.countryName || 'Sri Lanka'}</span><br/>
+                  <span style="font-size:0.7rem;color:#94a3b8">${lat.toFixed(4)}, ${lng.toFixed(4)}</span>
+                </div>
+              `).openPopup();
+            }
+          }
+        } catch(e) { }
+      }
+
+      // If still not found, keep clean coordinates popup
+      if (!found && targetMarker) {
+        targetMarker.bindPopup(`
+          <div style="text-align:center;min-width:160px;font-family:sans-serif;padding:6px">
+            <div style="font-size:1.2rem;color:#2563eb;margin-bottom:4px"><i class="fa-solid fa-location-dot"></i></div>
+            <b style="font-size:0.9rem;color:#0f172a">${cleanName || 'Location'}</b><br/>
+            <span style="font-size:0.75rem;color:#64748b">${lat.toFixed(4)}, ${lng.toFixed(4)}</span>
+          </div>
+        `).openPopup();
+      }
+    }
+
+    function showPlacePhoto(title, photoUrl, description, lat, lng, targetMarker) {
+      const hero = document.getElementById('placeHero');
+      const img = document.getElementById('placeImg');
+      const titleEl = document.getElementById('placeImgTitle');
+      const descEl = document.getElementById('placeDesc');
+
+      if (img && hero && titleEl) {
+        img.src = photoUrl;
+        titleEl.textContent = title;
+        if (description) {
+          descEl.textContent = description.replace(/\s+/g, ' ').trim();
+          descEl.style.display = 'block';
+        } else {
+          descEl.style.display = 'none';
+        }
+        hero.style.display = 'flex';
+      }
+
+      // Open beautiful photo popup on the marker!
+      if (targetMarker && lat && lng) {
+        const descSnippet = description ? description.replace(/\s+/g, ' ').slice(0, 85) + '...' : '';
+        targetMarker.bindPopup(`
+          <div style="text-align:center;max-width:220px;font-family:sans-serif;padding:2px">
+            <img src="${photoUrl}" alt="${title}" style="width:100%;height:120px;object-fit:cover;border-radius:8px;margin-bottom:6px;box-shadow:0 2px 8px rgba(0,0,0,.25);display:block"/>
+            <b style="font-size:0.92rem;color:#0f172a;display:block;margin-bottom:2px">${title}</b>
+            ${descSnippet ? `<p style="font-size:0.73rem;color:#475569;margin:0 0 4px 0;line-height:1.35;max-height:42px;overflow:hidden">${descSnippet}</p>` : ''}
+            <span style="font-size:0.7rem;color:#94a3b8"><i class="fa-solid fa-location-dot"></i> ${lat.toFixed(4)}, ${lng.toFixed(4)}</span>
+          </div>
+        `, { maxWidth: 260 }).openPopup();
+      }
+    }
+
+    // ===== GPS =====
+    function setStatus(msg, state) {
+      document.getElementById('statusMsg').textContent = msg;
+      const dot = document.getElementById('dot');
+      dot.className = 'dot';
+      if (state === 'ok') dot.classList.add('ok');
+      else if (state === 'err') dot.classList.add('err');
+    }
+
+    function setTip(html) {
+      const t = document.getElementById('tip');
+      if (html) { t.innerHTML = html; t.style.display = 'block'; }
+      else t.style.display = 'none';
+    }
+
+    function goToMe() {
+      if (userPos) {
+        map.setView([userPos.lat, userPos.lng], 16);
+        if (userMrk) userMrk.openPopup();
+      } else {
+        startGPS();
+      }
+    }
+
+    function startGPS() {
+      if (!('geolocation' in navigator)) { setStatus('GPS not supported', 'err'); return; }
+      setStatus('Requesting location...', '');
+
+      navigator.geolocation.watchPosition(pos => {
+        const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = pos.coords.accuracy;
+        userPos = { lat, lng, acc };
+
+        if (!userMrk) {
+          userMrk = L.marker([lat, lng]).addTo(map).bindTooltip('<b>You are here!</b>');
+        } else {
+          userMrk.setLatLng([lat, lng]);
+        }
+
+        if (!accCircle) {
+          accCircle = L.circle([lat, lng], { radius: acc, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: .15, weight: 2 }).addTo(map);
+        } else {
+          accCircle.setLatLng([lat, lng]);
+          accCircle.setRadius(acc);
+        }
+
+        if (firstFix) {
+          map.setView([lat, lng], 15);
+          firstFix = false;
+          setTip('👉 Search above or click on map to set your destination!');
+        }
+
+        if (mode === 'gps' && ptB && !simRunning) {
+          ptA = [lat, lng];
+          setMrkA(ptA, 'My Location');
+          calcRoute();
+        }
+
+        setStatus(`Live: ${lat.toFixed(4)}, ${lng.toFixed(4)} (±${Math.round(acc)}m)`, 'ok');
+
+      }, err => {
+        if (err.code === 1) {
+          setStatus('Location permission denied', 'err');
+        } else {
+          setStatus('GPS unavailable — trying IP location...', '');
+          ipFallback();
+        }
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 1000 });
+    }
+
+    async function ipFallback() {
+      try {
+        const r = await fetch('https://ipapi.co/json/');
+        const d = await r.json();
+        if (d.latitude && d.longitude) {
+          userPos = { lat: d.latitude, lng: d.longitude, acc: 2000 };
+          if (!userMrk) userMrk = L.marker([d.latitude, d.longitude]).addTo(map).bindTooltip('<b>Approx. Location</b>');
+          else userMrk.setLatLng([d.latitude, d.longitude]);
+          map.setView([d.latitude, d.longitude], 13);
+          setStatus(`Approx: ${d.city}, ${d.country_name}`, 'ok');
+          firstFix = false;
+        }
+      } catch { setStatus('Could not get location', 'err'); }
+    }
+
+    startGPS();
+  </script>
+</body>
+
+</html>
