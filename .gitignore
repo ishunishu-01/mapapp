@@ -1,0 +1,7 @@
+# Environment secrets & local database files
+.env
+*.sqlite
+*.sqlite3
+
+# IDE workspace state
+.idea/workspace.xml

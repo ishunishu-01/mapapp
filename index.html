@@ -90,6 +90,102 @@
       padding: 2px 4px
     }
 
+    /* Options Toggle Pill in Search Box */
+    #optionsToggleBtn {
+      background: #eff6ff;
+      border: 1.5px solid #bfdbfe;
+      color: #2563eb;
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: .78rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all .2s;
+      white-space: nowrap;
+      flex-shrink: 0;
+      outline: none;
+    }
+
+    #optionsToggleBtn:hover {
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+
+    #optionsToggleBtn.open {
+      background: #2563eb;
+      color: #fff;
+      border-color: #1d4ed8;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, .35);
+    }
+
+    #optionsToggleBtn.open #toggleChevron {
+      transform: rotate(180deg);
+    }
+
+    #toggleChevron {
+      font-size: .65rem;
+      transition: transform .25s ease;
+    }
+
+    /* Options Tray Dropdown */
+    #optionsTray {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    #optionsTray.open {
+      display: flex;
+      animation: slideDownTray .25s ease-out;
+    }
+
+    @keyframes slideDownTray {
+      from {
+        opacity: 0;
+        transform: translateY(-8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Floating My Location (GPS) Button on Map */
+    #floatingMeBtn {
+      position: absolute;
+      right: 14px;
+      bottom: 85px;
+      z-index: 999;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #fff;
+      color: #2563eb;
+      border: 1.5px solid #e2e8f0;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      transition: all .2s;
+    }
+
+    #floatingMeBtn:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      transform: scale(1.05);
+      color: #1d4ed8;
+    }
+
+    #floatingMeBtn:active {
+      transform: scale(0.95);
+    }
+
     /* Dropdown */
     #dropdown {
       position: absolute;
@@ -344,6 +440,24 @@
       gap: 12px;
       animation: slideUp .3s ease-out;
       scrollbar-width: thin;
+      transition: max-height .3s cubic-bezier(0.4, 0, 0.2, 1), padding .3s ease, border-radius .3s ease;
+    }
+
+    /* Minimized compact state */
+    #card.minimized {
+      max-height: 52px !important;
+      overflow: hidden !important;
+      padding: 10px 16px !important;
+      gap: 0 !important;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, .18);
+      cursor: pointer;
+    }
+
+    #card.minimized #placeHero,
+    #card.minimized #metrics,
+    #card.minimized #dirPanel,
+    #card.minimized #simPanel {
+      display: none !important;
     }
 
     /* Place Photo Hero */
@@ -421,7 +535,17 @@
     #cardHead {
       display: flex;
       justify-content: space-between;
-      align-items: center
+      align-items: center;
+      width: 100%;
+      user-select: none;
+    }
+
+    #cardHeadLeft {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
     }
 
     #cardTitle {
@@ -432,20 +556,63 @@
       letter-spacing: .4px;
       display: flex;
       align-items: center;
-      gap: 6px
+      gap: 6px;
+      white-space: nowrap;
     }
 
-    #closeCard {
-      background: none;
-      border: none;
-      color: #9ca3af;
-      font-size: 1.1rem;
+    #miniSummary {
+      display: none;
+      font-size: .78rem;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      padding: 2px 10px;
+      border-radius: 12px;
+      border: 1px solid #bfdbfe;
+      white-space: nowrap;
+    }
+
+    #card.minimized #miniSummary {
+      display: inline-block;
+    }
+
+    #cardHeadActions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .cardActionBtn {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      color: #64748b;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
       cursor: pointer;
-      padding: 2px 6px
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .82rem;
+      transition: all .2s;
+    }
+
+    .cardActionBtn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    #minCardBtn:hover {
+      background: #dbeafe;
+      color: #2563eb;
+      border-color: #bfdbfe;
     }
 
     #closeCard:hover {
-      color: #374151
+      background: #fee2e2;
+      color: #dc2626;
+      border-color: #fecaca;
     }
 
     /* Metrics */
@@ -760,6 +927,808 @@
       font-size: 18px;
       box-shadow: 0 0 0 4px rgba(37, 99, 235, .3), 0 4px 14px rgba(0, 0, 0, .4)
     }
+
+    /* ==========================================================
+       MOBILE RESPONSIVE STYLES (Smartphones & Tablets)
+       ========================================================== */
+    @media (max-width: 600px) {
+      #topPanel {
+        top: 8px;
+        width: 96%;
+        gap: 6px;
+      }
+
+      #searchBox {
+        padding: 7px 12px;
+        gap: 8px;
+      }
+
+      #searchInput {
+        font-size: 0.85rem;
+      }
+
+      #vehicleStrip {
+        padding: 5px 8px;
+        gap: 5px;
+        border-radius: 12px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .vBtn {
+        padding: 5px 9px;
+        font-size: 0.72rem;
+        border-radius: 8px;
+        touch-action: manipulation;
+      }
+
+      #modeBar {
+        gap: 6px;
+      }
+
+      .mBtn {
+        padding: 6px 10px;
+        font-size: 0.74rem;
+        border-radius: 16px;
+        gap: 4px;
+        touch-action: manipulation;
+      }
+
+      #clearModeBtn {
+        padding: 6px 10px;
+      }
+
+      #statusBar {
+        padding: 5px 12px;
+        font-size: 0.75rem;
+      }
+
+      #meBtn {
+        padding: 3px 8px;
+        font-size: 0.72rem;
+      }
+
+      /* Result Card on Mobile */
+      #card {
+        bottom: 8px;
+        width: 96%;
+        padding: 12px 14px;
+        max-height: 72vh;
+        border-radius: 16px;
+        gap: 10px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      #card.minimized {
+        max-height: 48px !important;
+        padding: 8px 12px !important;
+        bottom: 8px;
+      }
+
+      #cardTitle {
+        font-size: 0.74rem;
+      }
+
+      #miniSummary {
+        font-size: 0.72rem;
+        padding: 1px 6px;
+      }
+
+      #placeImgWrap {
+        height: 110px;
+      }
+
+      #placeImgBadge {
+        font-size: 0.7rem;
+        padding: 2px 7px;
+      }
+
+      #placeDesc {
+        padding: 6px 8px;
+        font-size: 0.72rem;
+      }
+
+      .mBox {
+        padding: 7px 10px;
+        border-radius: 10px;
+      }
+
+      .mVal {
+        font-size: 1.15rem;
+        margin-top: 2px;
+      }
+
+      .mLbl {
+        font-size: 0.65rem;
+      }
+
+      .mSub {
+        font-size: 0.68rem;
+      }
+
+      #simPanel {
+        padding: 8px 10px;
+        border-radius: 10px;
+        gap: 6px;
+      }
+
+      .sBtn {
+        padding: 5px 9px;
+        font-size: 0.74rem;
+        touch-action: manipulation;
+      }
+
+      .spd {
+        padding: 3px 6px;
+        font-size: 0.68rem;
+        touch-action: manipulation;
+      }
+
+      #dirToggle {
+        padding: 7px 10px;
+        font-size: 0.76rem;
+      }
+
+      #dirList.open {
+        max-height: 160px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .dirItem {
+        padding: 6px 10px;
+        gap: 8px;
+      }
+
+      .dirIcon {
+        width: 24px;
+        height: 24px;
+        font-size: 0.7rem;
+      }
+
+      .dirInstr {
+        font-size: 0.75rem;
+      }
+
+      /* Adjust Leaflet layer control position on mobile so it is above bottom card */
+      .leaflet-bottom.leaflet-right {
+        margin-bottom: 60px;
+      }
+
+      .leaflet-control-layers {
+        font-size: 0.75rem;
+      }
+
+      #optionsToggleBtn {
+        padding: 4px 9px;
+        font-size: 0.72rem;
+        gap: 4px;
+      }
+
+      #floatingMeBtn {
+        right: 10px;
+        bottom: 75px;
+        width: 40px;
+        height: 40px;
+        font-size: 1rem;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .mBtn {
+        font-size: 0.68rem;
+        padding: 5px 6px;
+      }
+      #vehicleStrip {
+        gap: 4px;
+      }
+      .vBtn {
+        padding: 4px 7px;
+        font-size: 0.68rem;
+      }
+      #toggleVehName {
+        display: none;
+      }
+      #hotelsToggleLbl {
+        display: none;
+      }
+    }
+
+    /* ==========================================================
+       TRAVEL SERVICE: HOTELS, NEARBY SPOTS & ADMIN PANEL
+       ========================================================== */
+    #hotelsToggleBtn {
+      background: #fef3c7;
+      border: 1.5px solid #fcd34d;
+      color: #b45309;
+      border-radius: 20px;
+      padding: 5px 11px;
+      font-size: .78rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: all .2s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    #hotelsToggleBtn:hover {
+      background: #fde68a;
+    }
+
+    #hotelsToggleBtn.on {
+      background: #d97706;
+      color: #fff;
+      border-color: #b45309;
+      box-shadow: 0 2px 8px rgba(217, 119, 6, .35);
+    }
+
+    /* Travel Hub Floating Panel */
+    #hotelPanel {
+      display: none;
+      position: absolute;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 95%;
+      max-width: 620px;
+      max-height: calc(100vh - 95px);
+      background: rgba(255, 255, 255, .98);
+      border-radius: 18px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, .24);
+      z-index: 1001;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      animation: slideDownTray .25s ease-out;
+    }
+
+    #hotelPanel.open {
+      display: flex;
+    }
+
+    #hpHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      color: #fff;
+      gap: 8px;
+    }
+
+    #hpTabs {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .hpTab {
+      background: rgba(255, 255, 255, .12);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, .15);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: .78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: .2s;
+    }
+
+    .hpTab:hover {
+      background: rgba(255, 255, 255, .22);
+      color: #fff;
+    }
+
+    .hpTab.on {
+      background: #f59e0b;
+      color: #0f172a;
+      border-color: #f59e0b;
+    }
+
+    #dbBadge {
+      font-size: .68rem;
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, .2);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, .4);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    #hpClose {
+      background: rgba(255, 255, 255, .14);
+      border: none;
+      color: #fff;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #hpClose:hover {
+      background: #ef4444;
+    }
+
+    #hpBody {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Hotel Cards */
+    .hSecTitle {
+      font-size: .78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #475569;
+      letter-spacing: .4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #hotelGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+    }
+
+    .hCard {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform .18s, box-shadow .18s, border-color .18s;
+    }
+
+    .hCard:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .09);
+      border-color: #f59e0b;
+    }
+
+    .hCard.selected {
+      border-color: #d97706;
+      background: #fffbeb;
+      box-shadow: 0 4px 14px rgba(217, 119, 6, .2);
+    }
+
+    .hThumb {
+      height: 105px;
+      width: 100%;
+      background: linear-gradient(135deg, #334155, #1e293b);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 1.8rem;
+    }
+
+    .hThumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hPrice {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, .85);
+      color: #fbbf24;
+      font-size: .7rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    .hCat {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: rgba(255, 255, 255, .92);
+      color: #0f172a;
+      font-size: .68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .hInfo {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .hName {
+      font-size: .88rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .hCity {
+      font-size: .74rem;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .hDesc {
+      font-size: .74rem;
+      color: #475569;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .hExploreBtn {
+      margin-top: auto;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 9px;
+      background: #2563eb;
+      color: #fff;
+      font-size: .76rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .hExploreBtn:hover {
+      background: #1d4ed8;
+    }
+
+    /* Nearby Destinations Section */
+    #nearbySection {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 2px dashed #e2e8f0;
+      padding-top: 12px;
+    }
+
+    #radiusBtns {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .rBtn {
+      padding: 3px 9px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      font-size: .72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .rBtn.on {
+      background: #10b981;
+      color: #fff;
+      border-color: #059669;
+    }
+
+    #nearbyList {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .spotCard {
+      display: flex;
+      gap: 10px;
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      align-items: center;
+      transition: .15s;
+    }
+
+    .spotCard:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .spotThumb {
+      width: 78px;
+      height: 68px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .spotThumbFallback {
+      width: 78px;
+      height: 68px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      flex-shrink: 0;
+    }
+
+    .spotBody {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .spotTitle {
+      font-size: .84rem;
+      font-weight: 800;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spotMeta {
+      font-size: .73rem;
+      font-weight: 700;
+      color: #059669;
+      margin: 2px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .spotDesc {
+      font-size: .72rem;
+      color: #64748b;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.3;
+    }
+
+    .spotRouteBtn {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: none;
+      background: #10b981;
+      color: #fff;
+      font-size: .74rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .spotRouteBtn:hover {
+      background: #059669;
+    }
+
+    /* Admin Form */
+    #adminView {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .admTypeRow {
+      display: flex;
+      gap: 8px;
+    }
+
+    .admTypeBtn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: .78rem;
+      font-weight: 700;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .admTypeBtn.on {
+      background: #2563eb;
+      color: #fff;
+      border-color: #1d4ed8;
+    }
+
+    .admGrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .admField {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .admField.full {
+      grid-column: 1 / -1;
+    }
+
+    .admField label {
+      font-size: .71rem;
+      font-weight: 700;
+      color: #475569;
+      text-transform: uppercase;
+    }
+
+    .admField input,
+    .admField select,
+    .admField textarea {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: .82rem;
+      color: #0f172a;
+      background: #fff;
+      outline: none;
+    }
+
+    .admField input:focus,
+    .admField textarea:focus {
+      border-color: #2563eb;
+    }
+
+    .admCoordBar {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      grid-column: 1 / -1;
+    }
+
+    #pickMapBtn {
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: none;
+      background: #f59e0b;
+      color: #fff;
+      font-size: .78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    #pickMapBtn:hover {
+      background: #d97706;
+    }
+
+    #admSaveBtn {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      background: #10b981;
+      color: #fff;
+      font-size: .85rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    #admSaveBtn:hover {
+      background: #059669;
+    }
+
+    .admManageRow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: .78rem;
+      gap: 8px;
+    }
+
+    .admDelBtn {
+      background: #fee2e2;
+      color: #dc2626;
+      border: none;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: .72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .admDelBtn:hover {
+      background: #fca5a5;
+    }
+
+    /* Map Markers for Hotels & Tourist Spots */
+    .hPin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #d97706;
+      color: #fff;
+      font-size: 15px;
+      border: 2.5px solid #fff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, .35);
+    }
+
+    .hPin.active {
+      width: 40px;
+      height: 40px;
+      background: #b45309;
+      box-shadow: 0 0 0 5px rgba(245, 158, 11, .35), 0 4px 14px rgba(0, 0, 0, .4);
+    }
+
+    .tPin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #7c3aed;
+      color: #fff;
+      font-size: 13px;
+      border: 2px solid #fff;
+      box-shadow: 0 3px 9px rgba(0, 0, 0, .3);
+    }
+
+    @media (max-width: 600px) {
+      #hotelPanel {
+        top: 62px;
+        width: 96%;
+        max-height: calc(100vh - 76px);
+      }
+      .admGrid {
+        grid-template-columns: 1fr;
+      }
+      .admCoordBar {
+        flex-wrap: wrap;
+      }
+      #hotelsToggleBtn {
+        padding: 4px 8px;
+        font-size: 0.72rem;
+      }
+    }
   </style>
 </head>
 
@@ -768,60 +1737,198 @@
   <!-- TOP PANEL -->
   <div id="topPanel">
 
-    <!-- 1. Search Bar -->
+    <!-- 1. Search Bar with Travel Options Toggle -->
     <div id="searchWrap">
       <div id="searchBox">
         <i class="fa-solid fa-magnifying-glass"></i>
         <input id="searchInput" type="text" placeholder="Search city, address or place... (e.g. Colombo, Kandy)"
           autocomplete="off" />
         <button id="clearBtn" onclick="clearSearch()"><i class="fa-solid fa-xmark"></i></button>
+        <button id="hotelsToggleBtn" onclick="toggleHotelPanel()" title="Explore Hotels & Nearby Tourist Spots">
+          <i class="fa-solid fa-hotel"></i>
+          <span id="hotelsToggleLbl">Hotels</span>
+        </button>
+        <button id="optionsToggleBtn" onclick="toggleOptionsTray()" title="Travel & Vehicle Options">
+          <i id="toggleVehIcon" class="fa-solid fa-car"></i>
+          <span id="toggleVehName">Car</span>
+          <i id="toggleChevron" class="fa-solid fa-chevron-down"></i>
+        </button>
       </div>
       <div id="dropdown"></div>
     </div>
 
-    <!-- 2. Vehicle Strip -->
-    <div id="vehicleStrip">
-      <button class="vBtn on" data-v="car"> <i class="fa-solid fa-car"></i> Car</button>
-      <button class="vBtn" data-v="van"> <i class="fa-solid fa-van-shuttle"></i> Van</button>
-      <button class="vBtn" data-v="bus"> <i class="fa-solid fa-bus"></i> Bus</button>
-      <button class="vBtn" data-v="bicycle"> <i class="fa-solid fa-bicycle"></i> Bicycle</button>
-      <button class="vBtn" data-v="foot"> <i class="fa-solid fa-person-walking"></i>Foot</button>
-      <button class="vBtn" data-v="train"> <i class="fa-solid fa-train"></i> Train</button>
-      <button class="vBtn" data-v="helicopter"> <i class="fa-solid fa-helicopter"></i> Helicopter</button>
-      <button class="vBtn" data-v="plane"> <i class="fa-solid fa-plane-departure"></i>Plane</button>
-    </div>
-
-    <!-- 3. Mode Bar -->
-    <div id="modeBar">
-      <button class="mBtn on" id="btn1" onclick="setMode('gps')">
-        <i class="fa-solid fa-route"></i> From My Location
-      </button>
-      <button class="mBtn" id="btn2" onclick="setMode('two')">
-        <i class="fa-solid fa-arrows-left-right"></i> Pick 2 Places
-      </button>
-      <button class="mBtn" id="clearModeBtn" onclick="resetAll()">
-        <i class="fa-solid fa-trash-can"></i>
-      </button>
-    </div>
-
-    <!-- 4. Status Bar -->
-    <div id="statusBar">
-      <div id="statusRow">
-        <span id="dot"></span>
-        <span id="statusMsg">Waiting for GPS...</span>
+    <!-- 2. Collapsible Travel Options Tray -->
+    <div id="optionsTray">
+      <!-- Vehicle Strip -->
+      <div id="vehicleStrip">
+        <button class="vBtn on" data-v="car"> <i class="fa-solid fa-car"></i> Car</button>
+        <button class="vBtn" data-v="van"> <i class="fa-solid fa-van-shuttle"></i> Van</button>
+        <button class="vBtn" data-v="bus"> <i class="fa-solid fa-bus"></i> Bus</button>
+        <button class="vBtn" data-v="bicycle"> <i class="fa-solid fa-bicycle"></i> Bicycle</button>
+        <button class="vBtn" data-v="foot"> <i class="fa-solid fa-person-walking"></i> Foot</button>
+        <button class="vBtn" data-v="train"> <i class="fa-solid fa-train"></i> Train</button>
+        <button class="vBtn" data-v="helicopter"> <i class="fa-solid fa-helicopter"></i> Helicopter</button>
+        <button class="vBtn" data-v="plane"> <i class="fa-solid fa-plane-departure"></i> Plane</button>
       </div>
-      <button id="meBtn" onclick="goToMe()"><i class="fa-solid fa-location-crosshairs"></i> Me</button>
+
+      <!-- Mode Bar -->
+      <div id="modeBar">
+        <button class="mBtn on" id="btn1" onclick="setMode('gps')">
+          <i class="fa-solid fa-route"></i> From My Location
+        </button>
+        <button class="mBtn" id="btn2" onclick="setMode('two')">
+          <i class="fa-solid fa-arrows-left-right"></i> Pick 2 Places
+        </button>
+        <button class="mBtn" id="clearModeBtn" onclick="resetAll()" title="Reset All">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </div>
+
+      <!-- Status Bar -->
+      <div id="statusBar">
+        <div id="statusRow">
+          <span id="dot"></span>
+          <span id="statusMsg">Waiting for GPS...</span>
+        </div>
+        <button id="meBtn" onclick="goToMe()"><i class="fa-solid fa-location-crosshairs"></i> Me</button>
+      </div>
     </div>
 
-    <!-- 5. Instruction Tip -->
+    <!-- 3. Instruction Tip -->
     <div id="tip"></div>
+  </div>
+
+  <!-- Floating My Location (GPS) Button on Map -->
+  <button id="floatingMeBtn" onclick="goToMe()" title="Find My Location">
+    <i class="fa-solid fa-location-crosshairs"></i>
+  </button>
+
+  <!-- TRAVEL SERVICE: HOTELS, NEARBY DESTINATIONS & ADMIN PANEL -->
+  <div id="hotelPanel">
+    <div id="hpHeader">
+      <div id="hpTabs">
+        <button class="hpTab on" id="tabExplore" onclick="switchHotelTab('explore')">
+          <i class="fa-solid fa-hotel"></i> Hotels &amp; Nearby
+        </button>
+        <button class="hpTab" id="tabAdmin" onclick="switchHotelTab('admin')">
+          <i class="fa-solid fa-user-shield"></i> Admin
+        </button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span id="dbBadge" title="Active Database">DB: …</span>
+        <button id="hpClose" onclick="closeHotelPanel()" title="Close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+
+    <div id="hpBody">
+      <!-- USER DISCOVERY VIEW -->
+      <div id="exploreView" style="display:flex;flex-direction:column;gap:12px">
+        <div class="hSecTitle">
+          <span><i class="fa-solid fa-bed" style="color:#d97706"></i> Select a Hotel / Mid-Point (<span id="hotelCount">0</span>)</span>
+          <button onclick="clearHotelExplore()" id="clearHotelBtn" style="display:none;background:#fee2e2;color:#b91c1c;border:none;padding:3px 9px;border-radius:8px;font-size:.72rem;font-weight:700;cursor:pointer">
+            Clear Circle
+          </button>
+        </div>
+
+        <div id="hotelGrid"></div>
+
+        <!-- NEARBY TOURIST DESTINATIONS AROUND SELECTED HOTEL -->
+        <div id="nearbySection">
+          <div class="hSecTitle" style="flex-wrap:wrap">
+            <span><i class="fa-solid fa-camera-retro" style="color:#7c3aed"></i> Nearest Places from <b id="selectedHotelName" style="color:#0f172a">Hotel</b></span>
+            <div id="radiusBtns">
+              <span style="font-size:.7rem;color:#64748b">Radius:</span>
+              <button class="rBtn" onclick="setHotelRadius(5,this)">5 km</button>
+              <button class="rBtn on" onclick="setHotelRadius(10,this)">10 km</button>
+              <button class="rBtn" onclick="setHotelRadius(25,this)">25 km</button>
+            </div>
+          </div>
+          <div id="nearbyStatus" style="font-size:.78rem;color:#64748b"></div>
+          <div id="nearbyList"></div>
+        </div>
+      </div>
+
+      <!-- ADMIN MANAGEMENT VIEW -->
+      <div id="adminView">
+        <div class="admTypeRow">
+          <button type="button" class="admTypeBtn on" id="admTypeHotel" onclick="setAdminType('hotel')">
+            <i class="fa-solid fa-hotel"></i> Add Hotel (Mid Point)
+          </button>
+          <button type="button" class="admTypeBtn" id="admTypeSpot" onclick="setAdminType('spot')">
+            <i class="fa-solid fa-landmark"></i> Add Tourist Spot
+          </button>
+        </div>
+
+        <form id="admForm" class="admGrid" onsubmit="saveAdminEntry(event)">
+          <div class="admField">
+            <label>Place Name *</label>
+            <input id="admName" type="text" required placeholder="e.g. Grand Kandyan Hotel" />
+          </div>
+          <div class="admField">
+            <label>Category</label>
+            <select id="admCat">
+              <option value="Hotel">Hotel</option>
+              <option value="Resort">Resort</option>
+              <option value="Villa">Villa / Guest House</option>
+              <option value="Heritage">Heritage Site</option>
+              <option value="Temple">Temple / Cultural</option>
+              <option value="Waterfall">Nature / Waterfall</option>
+              <option value="Beach">Beach / Viewpoint</option>
+            </select>
+          </div>
+          <div class="admField" id="admCityWrap">
+            <label>City / Area</label>
+            <input id="admCity" type="text" placeholder="e.g. Kandy" />
+          </div>
+          <div class="admField" id="admPriceWrap">
+            <label>Price / Night (LKR)</label>
+            <input id="admPrice" type="number" min="0" value="18000" />
+          </div>
+          <div class="admCoordBar">
+            <div class="admField" style="flex:1">
+              <label>Latitude *</label>
+              <input id="admLat" type="number" step="any" required placeholder="7.2906" />
+            </div>
+            <div class="admField" style="flex:1">
+              <label>Longitude *</label>
+              <input id="admLng" type="number" step="any" required placeholder="80.6337" />
+            </div>
+            <button type="button" id="pickMapBtn" onclick="startAdminMapPick()">
+              <i class="fa-solid fa-crosshairs"></i> Pick on Map
+            </button>
+          </div>
+          <div class="admField full">
+            <label>Photo URL (Optional — auto-fetches from Wikipedia if empty)</label>
+            <input id="admPhoto" type="url" placeholder="https://..." />
+          </div>
+          <div class="admField full">
+            <label>Description</label>
+            <textarea id="admDesc" rows="2" placeholder="Short description for travelers..."></textarea>
+          </div>
+          <div class="admField full">
+            <button type="submit" id="admSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Save to Database</button>
+          </div>
+        </form>
+
+        <div class="hSecTitle" style="margin-top:4px">
+          <span><i class="fa-solid fa-database"></i> Saved Hotels &amp; Custom Spots</span>
+        </div>
+        <div id="admManageList" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+    </div>
   </div>
 
   <!-- RESULT CARD -->
   <div id="card">
-    <div id="cardHead">
-      <span id="cardTitle"><i class="fa-solid fa-compass"></i> Travel Details</span>
-      <button id="closeCard" onclick="resetAll()"><i class="fa-solid fa-xmark"></i></button>
+    <div id="cardHead" onclick="onCardHeadClick(event)">
+      <div id="cardHeadLeft">
+        <span id="cardTitle"><i class="fa-solid fa-compass"></i> Travel Details</span>
+        <span id="miniSummary"></span>
+      </div>
+      <div id="cardHeadActions">
+        <button id="minCardBtn" class="cardActionBtn" onclick="toggleCardMin(event)" title="Minimize / Expand"><i class="fa-solid fa-chevron-down"></i></button>
+        <button id="closeCard" class="cardActionBtn" onclick="resetAll(event)" title="Close route"><i class="fa-solid fa-xmark"></i></button>
+      </div>
     </div>
 
     <!-- Destination Place Photo & Bio -->
@@ -928,6 +2035,43 @@
     let firstFix = true;
     let stepCumDist = [];  // cumulative dist (m) at each step start
     let dirOpen = false;   // directions panel open state
+    let cardMinimized = false; // result card minimized state
+
+    function toggleCardMin(e) {
+      if (e) e.stopPropagation();
+      cardMinimized = !cardMinimized;
+      const card = document.getElementById('card');
+      const btn = document.getElementById('minCardBtn');
+      if (!card || !btn) return;
+
+      if (cardMinimized) {
+        card.classList.add('minimized');
+        btn.innerHTML = '<i class="fa-solid fa-chevron-up"></i>';
+        btn.title = 'Expand details';
+      } else {
+        card.classList.remove('minimized');
+        btn.innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
+        btn.title = 'Minimize details';
+      }
+    }
+
+    function onCardHeadClick(e) {
+      if (cardMinimized && !e.target.closest('#cardHeadActions')) {
+        toggleCardMin(e);
+      }
+    }
+
+    // ===== OPTIONS TRAY TOGGLE =====
+    let optionsTrayOpen = false;
+
+    function toggleOptionsTray(forceOpen) {
+      optionsTrayOpen = (typeof forceOpen === 'boolean') ? forceOpen : !optionsTrayOpen;
+      const tray = document.getElementById('optionsTray');
+      const btn = document.getElementById('optionsToggleBtn');
+      if (!tray || !btn) return;
+      tray.classList.toggle('open', optionsTrayOpen);
+      btn.classList.toggle('open', optionsTrayOpen);
+    }
 
     // ===== VEHICLE BUTTON EVENTS =====
     document.querySelectorAll('.vBtn').forEach(btn => {
@@ -936,6 +2080,13 @@
         btn.classList.add('on');
         vehicle = btn.dataset.v;
         const v = VEHICLES[vehicle];
+
+        // Update toggle button on search bar
+        const toggleIcon = document.getElementById('toggleVehIcon');
+        const toggleName = document.getElementById('toggleVehName');
+        if (toggleIcon) toggleIcon.className = v.icon;
+        if (toggleName) toggleName.textContent = v.name;
+
         // Update card title
         document.getElementById('cardTitle').innerHTML = `<i class="${v.icon}"></i> ${v.name} Trip Details`;
         // If route already calculated, update metrics
@@ -1044,6 +2195,9 @@
 
     document.addEventListener('click', e => {
       if (!e.target.closest('#searchWrap')) dropdown.style.display = 'none';
+      if (!e.target.closest('#topPanel') && optionsTrayOpen && !e.target.closest('#floatingMeBtn')) {
+        toggleOptionsTray(false);
+      }
     });
 
     // ===== MODE =====
@@ -1066,11 +2220,19 @@
       }
     }
 
-    function resetAll() {
+    function resetAll(e) {
+      if (e) e.stopPropagation();
       clearPoints();
       clearSearch();
       setTip('');
-      document.getElementById('card').style.display = 'none';
+      const card = document.getElementById('card');
+      if (card) {
+        card.style.display = 'none';
+        card.classList.remove('minimized');
+      }
+      cardMinimized = false;
+      const minBtn = document.getElementById('minCardBtn');
+      if (minBtn) minBtn.innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
       const hero = document.getElementById('placeHero');
       if (hero) hero.style.display = 'none';
       mode = 'gps';
@@ -1100,6 +2262,14 @@
     // ===== MAP CLICK =====
     map.on('click', e => {
       const ll = [e.latlng.lat, e.latlng.lng];
+      if (adminPickMode) {
+        adminPickMode = false;
+        document.getElementById('admLat').value = ll[0].toFixed(6);
+        document.getElementById('admLng').value = ll[1].toFixed(6);
+        setTip('');
+        openHotelPanel('admin');
+        return;
+      }
       if (mode === 'gps') {
         if (!userPos) { alert('GPS not ready. Allow location or click "Me" button.'); return; }
         ptA = [userPos.lat, userPos.lng];
@@ -1163,6 +2333,7 @@
     async function calcRoute() {
       if (!ptA || !ptB) return;
       directDist = L.latLng(ptA).distanceTo(L.latLng(ptB));
+      toggleOptionsTray(false);
 
       document.getElementById('timeVal').textContent = '…';
       document.getElementById('distVal').textContent = '…';
@@ -1214,9 +2385,14 @@
       routeCoords = coords;
       const secs = (dist / (v.speed * 1000 / 3600)) + v.delay * 60;
 
-      document.getElementById('distVal').textContent = dist >= 1000 ? `${(dist / 1000).toFixed(2)} km` : `${Math.round(dist)} m`;
-      document.getElementById('timeVal').textContent = fmtTime(secs);
+      const distStr = dist >= 1000 ? `${(dist / 1000).toFixed(2)} km` : `${Math.round(dist)} m`;
+      const timeStr = fmtTime(secs);
+      document.getElementById('distVal').textContent = distStr;
+      document.getElementById('timeVal').textContent = timeStr;
       document.getElementById('spdVal').textContent = `Avg: ~${v.speed} km/h`;
+
+      const miniEl = document.getElementById('miniSummary');
+      if (miniEl) miniEl.textContent = `${timeStr} · ${distStr}`;
 
       const eta = new Date(Date.now() + secs * 1000);
       document.getElementById('etaVal').textContent = `ETA: ${eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -1646,6 +2822,461 @@
       }
     }
 
+    // ===== TRAVEL SERVICE: HOTELS, NEARBY SPOTS & ADMIN (PHP + MYSQL/SQLITE) =====
+    let hotelsData = [];
+    let customSpotsData = [];
+    let hotelMarkers = [];
+    let spotMarkers = [];
+    let hotelRadiusCircle = null;
+    let selectedHotel = null;
+    let hotelRadiusKm = 10;
+    let hotelPanelOpen = false;
+    let adminType = 'hotel';
+    let adminPickMode = false;
+
+    function escHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function toggleHotelPanel() {
+      hotelPanelOpen ? closeHotelPanel() : openHotelPanel('explore');
+    }
+
+    function openHotelPanel(tab) {
+      hotelPanelOpen = true;
+      toggleOptionsTray(false);
+      document.getElementById('hotelPanel').classList.add('open');
+      document.getElementById('hotelsToggleBtn').classList.add('on');
+      if (tab) switchHotelTab(tab);
+    }
+
+    function closeHotelPanel() {
+      hotelPanelOpen = false;
+      document.getElementById('hotelPanel').classList.remove('open');
+      document.getElementById('hotelsToggleBtn').classList.remove('on');
+    }
+
+    function switchHotelTab(tab) {
+      const isAdm = (tab === 'admin');
+      document.getElementById('tabExplore').classList.toggle('on', !isAdm);
+      document.getElementById('tabAdmin').classList.toggle('on', isAdm);
+      document.getElementById('exploreView').style.display = isAdm ? 'none' : 'flex';
+      document.getElementById('adminView').style.display = isAdm ? 'flex' : 'none';
+      if (isAdm) renderAdminManageList();
+    }
+
+    async function loadHotelsData() {
+      const badge = document.getElementById('dbBadge');
+      try {
+        const res = await fetch('api.php?action=hotels');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const dat = await res.json();
+        if (!dat.ok) throw new Error(dat.error || 'API error');
+        hotelsData = dat.hotels || [];
+        customSpotsData = dat.spots || [];
+        if (badge) {
+          badge.textContent = dat.engine === 'mysql' ? 'DB: MySQL' : 'DB: SQLite';
+          badge.title = dat.engine === 'mysql'
+            ? 'Connected to XAMPP MySQL (map_travel_db)'
+            : 'Using local SQLite fallback (start XAMPP MySQL to use MySQL)';
+        }
+      } catch (err) {
+        if (badge) badge.textContent = 'DB: Local';
+        // Offline / static-server fallback if PHP server isn't used
+        if (!hotelsData.length) {
+          hotelsData = [
+            { id: 1, name: "Earl's Regency Hotel", category: 'Luxury Resort', city: 'Kandy', lat: 7.2775, lng: 80.6656, price_lkr: 38500, photo_url: '', description: 'Scenic hillside resort near Kandy.' },
+            { id: 2, name: 'Galle Fort Heritage Hotel', category: 'Boutique Hotel', city: 'Galle', lat: 6.0267, lng: 80.2170, price_lkr: 42000, photo_url: '', description: 'Colonial boutique stay inside Galle Fort.' },
+            { id: 3, name: 'Sigiriya Village Resort', category: 'Eco Resort', city: 'Sigiriya', lat: 7.9510, lng: 80.7455, price_lkr: 28500, photo_url: '', description: 'Resort overlooking Sigiriya Lion Rock.' }
+          ];
+        }
+      }
+      renderHotelsList();
+      renderHotelMarkers();
+      if (document.getElementById('adminView').style.display === 'flex') renderAdminManageList();
+    }
+
+    function renderHotelMarkers() {
+      hotelMarkers.forEach(m => map.removeLayer(m));
+      hotelMarkers = [];
+      hotelsData.forEach(h => {
+        const isSel = selectedHotel && String(selectedHotel.id) === String(h.id);
+        const icon = L.divIcon({
+          html: `<div class="hPin ${isSel ? 'active' : ''}"><i class="fa-solid fa-hotel"></i></div>`,
+          className: '', iconSize: isSel ? [40, 40] : [34, 34], iconAnchor: isSel ? [20, 20] : [17, 17]
+        });
+        const m = L.marker([+h.lat, +h.lng], { icon }).addTo(map);
+        const priceTxt = (+h.price_lkr > 0) ? `LKR ${Number(h.price_lkr).toLocaleString()}/night` : h.category;
+        m.bindPopup(`
+          <div style="max-width:220px;font-family:sans-serif">
+            <b style="font-size:.9rem;color:#0f172a">🏨 ${escHtml(h.name)}</b><br/>
+            <span style="font-size:.74rem;color:#b45309;font-weight:700">${escHtml(h.city || h.category)} · ${priceTxt}</span><br/>
+            <button onclick="selectHotelById(${Number(h.id)})" style="margin-top:6px;width:100%;padding:6px 10px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;font-size:.76rem;cursor:pointer">
+              Explore Nearby Tourist Places
+            </button>
+          </div>
+        `);
+        m.on('click', () => { /* popup opens automatically */ });
+        hotelMarkers.push(m);
+      });
+    }
+
+    function renderHotelsList() {
+      const grid = document.getElementById('hotelGrid');
+      const countEl = document.getElementById('hotelCount');
+      if (!grid) return;
+      countEl.textContent = hotelsData.length;
+
+      if (!hotelsData.length) {
+        grid.innerHTML = '<div style="font-size:.82rem;color:#64748b">No hotels yet. Open the Admin tab to add your first hotel!</div>';
+        return;
+      }
+
+      grid.innerHTML = '';
+      hotelsData.forEach(h => {
+        const isSel = selectedHotel && String(selectedHotel.id) === String(h.id);
+        const card = document.createElement('div');
+        card.className = 'hCard' + (isSel ? ' selected' : '');
+        const priceBadge = (+h.price_lkr > 0) ? `<div class="hPrice">LKR ${Number(h.price_lkr).toLocaleString()}</div>` : '';
+        const imgHtml = h.photo_url
+          ? `<img src="${escHtml(h.photo_url)}" alt="${escHtml(h.name)}" onerror="this.style.display='none'"/>`
+          : '';
+        card.innerHTML = `
+          <div class="hThumb">
+            <i class="fa-solid fa-hotel"></i>
+            ${imgHtml}
+            ${priceBadge}
+            <div class="hCat">${escHtml(h.category || 'Hotel')}</div>
+          </div>
+          <div class="hInfo">
+            <div class="hName">${escHtml(h.name)}</div>
+            <div class="hCity"><i class="fa-solid fa-location-dot"></i> ${escHtml(h.city || (+h.lat).toFixed(3) + ', ' + (+h.lng).toFixed(3))}</div>
+            ${h.description ? `<div class="hDesc">${escHtml(h.description)}</div>` : ''}
+            <button class="hExploreBtn" type="button">
+              <i class="fa-solid fa-compass"></i> ${isSel ? 'Selected Mid-Point' : 'Select & Show Nearby'}
+            </button>
+          </div>
+        `;
+        card.onclick = () => selectHotel(h);
+        grid.appendChild(card);
+      });
+    }
+
+    function selectHotelById(id) {
+      const h = hotelsData.find(x => String(x.id) === String(id));
+      if (h) {
+        openHotelPanel('explore');
+        selectHotel(h);
+      }
+    }
+
+    function setHotelRadius(km, btn) {
+      hotelRadiusKm = km;
+      document.querySelectorAll('.rBtn').forEach(b => b.classList.remove('on'));
+      if (btn) btn.classList.add('on');
+      if (selectedHotel) selectHotel(selectedHotel);
+    }
+
+    function clearHotelExplore() {
+      selectedHotel = null;
+      if (hotelRadiusCircle) { map.removeLayer(hotelRadiusCircle); hotelRadiusCircle = null; }
+      spotMarkers.forEach(m => map.removeLayer(m));
+      spotMarkers = [];
+      document.getElementById('nearbySection').style.display = 'none';
+      document.getElementById('clearHotelBtn').style.display = 'none';
+      renderHotelsList();
+      renderHotelMarkers();
+    }
+
+    async function selectHotel(hotel) {
+      selectedHotel = hotel;
+      const lat = +hotel.lat, lng = +hotel.lng;
+
+      renderHotelsList();
+      renderHotelMarkers();
+
+      // Draw radius circle centered on selected Hotel (Mid Point)
+      if (hotelRadiusCircle) map.removeLayer(hotelRadiusCircle);
+      hotelRadiusCircle = L.circle([lat, lng], {
+        radius: hotelRadiusKm * 1000,
+        color: '#d97706',
+        fillColor: '#f59e0b',
+        fillOpacity: 0.1,
+        weight: 2,
+        dashArray: '6,6'
+      }).addTo(map);
+      map.fitBounds(hotelRadiusCircle.getBounds(), { padding: [50, 50] });
+
+      document.getElementById('clearHotelBtn').style.display = 'inline-block';
+      document.getElementById('nearbySection').style.display = 'flex';
+      document.getElementById('selectedHotelName').textContent = hotel.name;
+      const statusEl = document.getElementById('nearbyStatus');
+      const listEl = document.getElementById('nearbyList');
+      statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Finding tourist destinations within ${hotelRadiusKm} km...`;
+      listEl.innerHTML = '';
+
+      spotMarkers.forEach(m => map.removeLayer(m));
+      spotMarkers = [];
+
+      const spots = [];
+      const hotelPos = L.latLng(lat, lng);
+
+      // 1. Admin custom tourist spots within radius
+      customSpotsData.forEach(s => {
+        const d = hotelPos.distanceTo(L.latLng(+s.lat, +s.lng));
+        if (d <= hotelRadiusKm * 1000) {
+          spots.push({
+            title: s.name,
+            lat: +s.lat,
+            lng: +s.lng,
+            dist: d,
+            photo: s.photo_url || '',
+            desc: s.description || s.category || 'Recommended Attraction',
+            source: 'Admin Pick'
+          });
+        }
+      });
+
+      // 2. Wikipedia Geosearch nearby landmarks with coordinates, photos & extracts (max ggsradius 10000m per API call)
+      try {
+        const wikiRadius = Math.min(hotelRadiusKm * 1000, 10000);
+        const url = `https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}|${lng}&ggsradius=${wikiRadius}&ggslimit=25&prop=coordinates|pageimages|extracts&piprop=thumbnail&pithumbsize=450&exintro=1&explaintext=1&exchars=140&format=json&origin=*`;
+        const res = await fetch(url);
+        const dat = await res.json();
+        if (dat && dat.query && dat.query.pages) {
+          Object.values(dat.query.pages).forEach(p => {
+            if (!p.coordinates || !p.coordinates.length) return;
+            const sLat = p.coordinates[0].lat, sLng = p.coordinates[0].lon;
+            const d = hotelPos.distanceTo(L.latLng(sLat, sLng));
+            if (d < 80) return; // skip exact same point
+            // Avoid duplicating custom spots by title
+            const exists = spots.some(x => x.title.toLowerCase() === p.title.toLowerCase());
+            if (!exists) {
+              spots.push({
+                title: p.title,
+                lat: sLat,
+                lng: sLng,
+                dist: d,
+                photo: (p.thumbnail && p.thumbnail.source) ? p.thumbnail.source : '',
+                desc: p.extract ? p.extract.replace(/\s+/g, ' ').trim() : '',
+                source: 'Nearby Place'
+              });
+            }
+          });
+        }
+      } catch (e) { }
+
+      // Sort: prefer spots with photos first within reasonable distance, or pure nearest first
+      spots.sort((a, b) => {
+        if ((a.photo ? 1 : 0) !== (b.photo ? 1 : 0)) return (b.photo ? 1 : 0) - (a.photo ? 1 : 0);
+        return a.dist - b.dist;
+      });
+
+      const topSpots = spots.slice(0, 14);
+      if (!topSpots.length) {
+        statusEl.textContent = `No landmarks found within ${hotelRadiusKm} km. Try expanding radius to 25 km or adding spots in Admin.`;
+        return;
+      }
+
+      const v = VEHICLES[vehicle];
+      statusEl.textContent = `Found ${topSpots.length} nearby destinations sorted around ${hotel.name}:`;
+
+      topSpots.forEach((sp, idx) => {
+        const distTxt = sp.dist >= 1000 ? `${(sp.dist / 1000).toFixed(2)} km` : `${Math.round(sp.dist)} m`;
+        const estSecs = (sp.dist * 1.25 / (v.speed * 1000 / 3600)) + v.delay * 60;
+        const timeTxt = fmtTime(estSecs);
+
+        // Plot marker on map
+        const tIcon = L.divIcon({
+          html: `<div class="tPin"><i class="fa-solid fa-camera"></i></div>`,
+          className: '', iconSize: [30, 30], iconAnchor: [15, 15]
+        });
+        const sm = L.marker([sp.lat, sp.lng], { icon: tIcon }).addTo(map);
+        sm.bindPopup(`
+          <div style="text-align:center;max-width:210px;font-family:sans-serif">
+            ${sp.photo ? `<img src="${escHtml(sp.photo)}" style="width:100%;height:105px;object-fit:cover;border-radius:8px;margin-bottom:6px;display:block"/>` : ''}
+            <b style="font-size:.88rem;color:#0f172a">${escHtml(sp.title)}</b><br/>
+            <span style="font-size:.74rem;color:#059669;font-weight:700">${distTxt} from ${escHtml(hotel.name)} (${timeTxt})</span><br/>
+            <button onclick="routeFromHotel(${idx})" style="margin-top:6px;width:100%;padding:6px;border:none;border-radius:8px;background:#10b981;color:#fff;font-weight:700;font-size:.75rem;cursor:pointer">
+              Route from Hotel
+            </button>
+          </div>
+        `);
+        spotMarkers.push(sm);
+
+        // Build card
+        const row = document.createElement('div');
+        row.className = 'spotCard';
+        const thumbHtml = sp.photo
+          ? `<img class="spotThumb" src="${escHtml(sp.photo)}" alt="${escHtml(sp.title)}" onerror="this.outerHTML='<div class=spotThumbFallback><i class=\\'fa-solid fa-landmark\\'></i></div>'"/>`
+          : `<div class="spotThumbFallback"><i class="fa-solid fa-landmark"></i></div>`;
+
+        row.innerHTML = `
+          ${thumbHtml}
+          <div class="spotBody">
+            <div class="spotTitle" title="${escHtml(sp.title)}">${escHtml(sp.title)}</div>
+            <div class="spotMeta">
+              <span><i class="fa-solid fa-ruler"></i> ${distTxt} away</span>
+              <span style="color:#2563eb"><i class="${v.icon}"></i> ${timeTxt}</span>
+            </div>
+            ${sp.desc ? `<div class="spotDesc">${escHtml(sp.desc)}</div>` : ''}
+          </div>
+          <button class="spotRouteBtn" type="button" title="Navigate from Hotel">
+            <i class="fa-solid fa-diamond-turn-right" style="font-size:.95rem"></i>
+            <span>Route</span>
+          </button>
+        `;
+        row.querySelector('.spotRouteBtn').onclick = (ev) => {
+          ev.stopPropagation();
+          routeHotelToSpot(hotel, sp);
+        };
+        row.onclick = () => {
+          map.setView([sp.lat, sp.lng], 15);
+          sm.openPopup();
+        };
+        listEl.appendChild(row);
+      });
+
+      // Expose quick list for popup button
+      window._currentNearbySpots = topSpots;
+    }
+
+    function routeFromHotel(idx) {
+      if (selectedHotel && window._currentNearbySpots && window._currentNearbySpots[idx]) {
+        routeHotelToSpot(selectedHotel, window._currentNearbySpots[idx]);
+      }
+    }
+
+    function routeHotelToSpot(hotel, spot) {
+      // Switch to two-point mode so live GPS doesn't overwrite Hotel Point A
+      mode = 'two';
+      document.getElementById('btn1').classList.remove('on');
+      document.getElementById('btn2').classList.add('on');
+
+      ptA = [+hotel.lat, +hotel.lng];
+      ptB = [spot.lat, spot.lng];
+      currentDestName = spot.title;
+      setMrkA(ptA, '🏨 ' + hotel.name);
+      setMrkB(ptB, spot.title);
+      closeHotelPanel();
+      calcRoute();
+
+      if (spot.photo) {
+        showPlacePhoto(spot.title, spot.photo, spot.desc, spot.lat, spot.lng, mrkB);
+      } else {
+        fetchPlacePhoto(spot.lat, spot.lng, spot.title, mrkB);
+      }
+    }
+
+    // ===== ADMIN PANEL FUNCTIONS =====
+    function setAdminType(t) {
+      adminType = t;
+      const isHotel = (t === 'hotel');
+      document.getElementById('admTypeHotel').classList.toggle('on', isHotel);
+      document.getElementById('admTypeSpot').classList.toggle('on', !isHotel);
+      document.getElementById('admCityWrap').style.display = isHotel ? 'flex' : 'none';
+      document.getElementById('admPriceWrap').style.display = isHotel ? 'flex' : 'none';
+      document.getElementById('admName').placeholder = isHotel ? 'e.g. Grand Kandyan Hotel' : 'e.g. Bahirawakanda Buddha Statue';
+    }
+
+    function startAdminMapPick() {
+      adminPickMode = true;
+      closeHotelPanel();
+      setTip('📍 <b>Admin Mode:</b> Click anywhere on the map to capture Latitude &amp; Longitude!');
+    }
+
+    async function saveAdminEntry(e) {
+      e.preventDefault();
+      const btn = document.getElementById('admSaveBtn');
+      const payload = {
+        name: document.getElementById('admName').value.trim(),
+        category: document.getElementById('admCat').value,
+        city: document.getElementById('admCity').value.trim(),
+        price_lkr: Number(document.getElementById('admPrice').value || 0),
+        lat: parseFloat(document.getElementById('admLat').value),
+        lng: parseFloat(document.getElementById('admLng').value),
+        photo_url: document.getElementById('admPhoto').value.trim(),
+        description: document.getElementById('admDesc').value.trim()
+      };
+
+      const action = adminType === 'hotel' ? 'add_hotel' : 'add_spot';
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+      try {
+        const res = await fetch(`api.php?action=${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const dat = await res.json();
+        if (!dat.ok) throw new Error(dat.error || 'Failed to save');
+
+        document.getElementById('admForm').reset();
+        document.getElementById('admPrice').value = 18000;
+        await loadHotelsData();
+        alert(`✅ Saved to ${dat.engine.toUpperCase()} database!`);
+        if (adminType === 'hotel' && dat.hotel) {
+          switchHotelTab('explore');
+          selectHotel(dat.hotel);
+        } else {
+          renderAdminManageList();
+        }
+      } catch (err) {
+        alert('❌ Save failed: ' + err.message + '\nMake sure PHP server is running via start-map.bat!');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save to Database';
+      }
+    }
+
+    function renderAdminManageList() {
+      const box = document.getElementById('admManageList');
+      if (!box) return;
+      box.innerHTML = '';
+
+      hotelsData.forEach(h => {
+        const row = document.createElement('div');
+        row.className = 'admManageRow';
+        row.innerHTML = `
+          <span>🏨 <b>${escHtml(h.name)}</b> <span style="color:#64748b">(${escHtml(h.city || 'Hotel')})</span></span>
+          <button class="admDelBtn" type="button" onclick="deleteAdminEntry('hotel', ${Number(h.id)})"><i class="fa-solid fa-trash"></i></button>
+        `;
+        box.appendChild(row);
+      });
+
+      customSpotsData.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'admManageRow';
+        row.innerHTML = `
+          <span>📍 <b>${escHtml(s.name)}</b> <span style="color:#7c3aed">(${escHtml(s.category || 'Spot')})</span></span>
+          <button class="admDelBtn" type="button" onclick="deleteAdminEntry('spot', ${Number(s.id)})"><i class="fa-solid fa-trash"></i></button>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    async function deleteAdminEntry(type, id) {
+      if (!confirm('Delete this entry from the database?')) return;
+      const action = type === 'hotel' ? 'delete_hotel' : 'delete_spot';
+      try {
+        const res = await fetch(`api.php?action=${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
+        const dat = await res.json();
+        if (dat.ok) {
+          if (type === 'hotel' && selectedHotel && String(selectedHotel.id) === String(id)) {
+            clearHotelExplore();
+          }
+          await loadHotelsData();
+        }
+      } catch (err) {
+        alert('Delete error: ' + err.message);
+      }
+    }
+
     // ===== GPS =====
     function setStatus(msg, state) {
       document.getElementById('statusMsg').textContent = msg;
@@ -1731,6 +3362,7 @@
     }
 
     startGPS();
+    loadHotelsData();
   </script>
 </body>
 
