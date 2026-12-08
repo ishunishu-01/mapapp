@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import L from 'leaflet';
-import { api, VEHICLES, bezierArc, calcBearing, fmtDist, fmtTime } from '../lib/api';
+import { api, getVisitorToken, setVisitorToken, visitorApi, VEHICLES, bezierArc, calcBearing, fmtDist, fmtTime } from '../lib/api';
 
 function escHtml(s) {
     return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -101,6 +102,26 @@ export default function PublicMap() {
     const [radiusKm, setRadiusKm] = useState(10);
     const [nearbySpots, setNearbySpots] = useState([]);
     const [nearbyLoading, setNearbyLoading] = useState(false);
+    const [visitorUser, setVisitorUser] = useState(null);
+
+    useEffect(() => {
+        if (!getVisitorToken()) return;
+        visitorApi.get('/auth/me')
+            .then(({ data }) => {
+                if (data.authenticated && data.user?.role === 'user') {
+                    setVisitorUser(data.user);
+                } else {
+                    setVisitorToken(null);
+                }
+            })
+            .catch(() => setVisitorToken(null));
+    }, []);
+
+    async function handleVisitorLogout() {
+        await visitorApi.post('/logout').catch(() => {});
+        setVisitorToken(null);
+        setVisitorUser(null);
+    }
 
     // Route & Card State
     const [cardVisible, setCardVisible] = useState(false);
@@ -273,12 +294,16 @@ export default function PublicMap() {
             });
             const m = L.marker([h.lat, h.lng], { icon }).addTo(map);
             const price = h.price_lkr > 0 ? `LKR ${Number(h.price_lkr).toLocaleString()}/night` : h.category;
+            const pkgCount = Array.isArray(h.packages) ? h.packages.length : 0;
+            const amList = Array.isArray(h.amenities) ? h.amenities.slice(0, 3).join(' · ') : '';
             m.bindPopup(`
-                <div style="max-width:210px;font-family:sans-serif">
+                <div style="max-width:225px;font-family:sans-serif">
                     <b style="font-size:13px;color:#0f172a">🏨 ${escHtml(h.name)}</b><br/>
                     <span style="font-size:11px;color:#b45309;font-weight:700">${escHtml(h.city || h.category)} · ${escHtml(price)}</span><br/>
+                    ${pkgCount > 0 ? `<div style="margin-top:3px;font-size:11px;color:#047857;font-weight:700">🎁 ${pkgCount} Package${pkgCount > 1 ? 's' : ''} Available</div>` : ''}
+                    ${amList ? `<div style="margin-top:2px;font-size:10px;color:#475569">${escHtml(amList)}</div>` : ''}
                     <button id="pop-hotel-${h.id}" style="margin-top:6px;width:100%;padding:6px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;font-size:11px;cursor:pointer">
-                        Explore Nearby Spots
+                        Packages & Nearby Spots
                     </button>
                     <button id="pop-hotel-ab-${h.id}" style="margin-top:4px;width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#334155;font-weight:700;font-size:11px;cursor:pointer">
                         Pick as Point A / B
@@ -1129,6 +1154,42 @@ export default function PublicMap() {
 
     return (
         <div className="relative h-screen w-screen overflow-hidden select-none">
+            {/* TOP-RIGHT PORTALS & VISITOR ACCOUNT (Desktop) */}
+            <div className="hidden lg:flex items-center gap-1.5 absolute top-3 right-3 z-[1000] bg-white/95 px-2.5 py-1.5 rounded-full shadow-lg border border-slate-200 text-xs">
+                {visitorUser ? (
+                    <>
+                        <span className="font-bold text-blue-700 px-2 flex items-center gap-1">
+                            <i className="fa-solid fa-user-check" /> {visitorUser.name}
+                        </span>
+                        <button
+                            onClick={handleVisitorLogout}
+                            className="px-2 py-1 rounded-full bg-red-50 hover:bg-red-100 text-red-700 font-bold cursor-pointer"
+                        >
+                            Sign Out
+                        </button>
+                    </>
+                ) : (
+                    <Link
+                        to="/login"
+                        className="px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center gap-1"
+                    >
+                        <i className="fa-solid fa-user" /> Sign In
+                    </Link>
+                )}
+                <Link
+                    to="/owner/login"
+                    className="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold flex items-center gap-1"
+                >
+                    <i className="fa-solid fa-hotel" /> Owner
+                </Link>
+                <Link
+                    to="/admin/login"
+                    className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1"
+                >
+                    <i className="fa-solid fa-user-shield" /> Admin
+                </Link>
+            </div>
+
             {/* TOP SEARCH + SMART TRAVEL TRAY */}
             <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] w-[96%] max-w-[630px] flex flex-col gap-2">
                 <div className="relative">
@@ -1268,7 +1329,7 @@ export default function PublicMap() {
             {/* PUBLIC HOTELS & TOURIST DESTINATIONS DRAWER (NO ADMIN UI!) */}
             {hotelsOpen && (
                 <div className="absolute top-[68px] left-1/2 -translate-x-1/2 z-[1001] w-[96%] max-w-[630px] max-h-[calc(100vh-88px)] bg-white/98 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
-                    <div className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between gap-2">
+                    <div className="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
                             <button
                                 onClick={() => setDrawerTab('hotels')}
@@ -1291,12 +1352,42 @@ export default function PublicMap() {
                                 <i className="fa-solid fa-landmark" /> Tourist Spots ({customSpots.length})
                             </button>
                         </div>
-                        <button
-                            onClick={() => setHotelsOpen(false)}
-                            className="w-7 h-7 rounded-full bg-white/15 hover:bg-red-500 flex items-center justify-center text-xs cursor-pointer"
-                        >
-                            <i className="fa-solid fa-xmark" />
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                            {visitorUser ? (
+                                <button
+                                    onClick={handleVisitorLogout}
+                                    className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-red-500 text-[11px] font-bold cursor-pointer"
+                                    title={`Signed in as ${visitorUser.name}`}
+                                >
+                                    {visitorUser.name.split(' ')[0]} · Out
+                                </button>
+                            ) : (
+                                <Link
+                                    to="/login"
+                                    className="px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-500 text-[11px] font-bold"
+                                >
+                                    Sign In
+                                </Link>
+                            )}
+                            <Link
+                                to="/owner/login"
+                                className="px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold"
+                            >
+                                Owner
+                            </Link>
+                            <Link
+                                to="/admin/login"
+                                className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[11px] font-bold"
+                            >
+                                Admin
+                            </Link>
+                            <button
+                                onClick={() => setHotelsOpen(false)}
+                                className="w-7 h-7 rounded-full bg-white/15 hover:bg-red-500 flex items-center justify-center text-xs cursor-pointer"
+                            >
+                                <i className="fa-solid fa-xmark" />
+                            </button>
+                        </div>
                     </div>
 
                     <div className="p-4 overflow-y-auto space-y-4">
@@ -1404,16 +1495,33 @@ export default function PublicMap() {
                                                     <span className="absolute bottom-2 left-2 bg-white/90 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded">
                                                         {h.category}
                                                     </span>
+                                                    {Array.isArray(h.packages) && h.packages.length > 0 && (
+                                                        <span className="absolute top-2 left-2 bg-emerald-600/95 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                                                            {h.packages.length} Pkg{h.packages.length > 1 ? 's' : ''}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="p-2.5 flex-1 flex flex-col gap-1">
                                                     <div className="text-sm font-extrabold text-slate-900 truncate">{h.name}</div>
                                                     <div className="text-xs font-semibold text-slate-500">
                                                         <i className="fa-solid fa-location-dot text-amber-600" /> {h.city || `${h.lat.toFixed(3)}, ${h.lng.toFixed(3)}`}
                                                     </div>
+                                                    {Array.isArray(h.amenities) && h.amenities.length > 0 && (
+                                                        <div className="flex flex-wrap gap-1 pt-0.5">
+                                                            {h.amenities.slice(0, 3).map((am) => (
+                                                                <span key={am} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                                    {am}
+                                                                </span>
+                                                            ))}
+                                                            {h.amenities.length > 3 && (
+                                                                <span className="text-[10px] font-bold text-slate-400">+{h.amenities.length - 3}</span>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                     {h.description && <p className="text-[11px] text-slate-600 line-clamp-2">{h.description}</p>}
                                                     <div className="mt-auto pt-1.5">
                                                         <span className="block w-full text-center py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">
-                                                            {isSel ? 'Selected Mid-Point' : 'Explore Nearby Attractions'}
+                                                            {isSel ? 'Selected Mid-Point' : 'Packages & Nearby Spots'}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -1425,7 +1533,72 @@ export default function PublicMap() {
                         )}
 
                         {selectedHotel && (
-                            <div className="border-t-2 border-dashed border-slate-200 pt-3 space-y-2.5">
+                            <div className="border-t-2 border-dashed border-slate-200 pt-3 space-y-3">
+                                {/* HOTEL OWNER PACKAGES & THINGS */}
+                                <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="text-xs font-extrabold uppercase text-emerald-900 flex items-center gap-1.5">
+                                            <i className="fa-solid fa-gift text-emerald-600" />
+                                            {selectedHotel.name} — Packages & Facilities
+                                        </div>
+                                        {selectedHotel.owner?.name && (
+                                            <span className="text-[10px] font-bold text-emerald-800 bg-white border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                Owner: {selectedHotel.owner.name}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {Array.isArray(selectedHotel.amenities) && selectedHotel.amenities.length > 0 && (
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {selectedHotel.amenities.map((am) => (
+                                                <span
+                                                    key={am}
+                                                    className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-200"
+                                                >
+                                                    ✓ {am}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {Array.isArray(selectedHotel.packages) && selectedHotel.packages.length > 0 ? (
+                                        <div className="space-y-2">
+                                            {selectedHotel.packages.map((pkg) => (
+                                                <div
+                                                    key={pkg.id}
+                                                    className="flex items-start gap-2.5 p-2 rounded-xl bg-white border border-emerald-200/80 shadow-xs"
+                                                >
+                                                    <div className="w-16 h-14 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                                        {pkg.photo_url ? (
+                                                            <img src={pkg.photo_url} alt={pkg.title} className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <i className="fa-solid fa-gift text-lg" />
+                                                        )}
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex flex-wrap items-center justify-between gap-1">
+                                                            <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">{pkg.title}</span>
+                                                            <span className="text-xs font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                                                LKR {Number(pkg.price_lkr).toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                        <div className="text-[11px] font-semibold text-emerald-700">
+                                                            {pkg.duration && <span>{pkg.duration}</span>}
+                                                            {pkg.duration && pkg.included_things && <span> · </span>}
+                                                            {pkg.included_things && <span>{pkg.included_things}</span>}
+                                                        </div>
+                                                        {pkg.description && <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">{pkg.description}</p>}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="text-[11px] text-slate-500 italic">
+                                            No special packages posted by this hotel owner yet.
+                                        </div>
+                                    )}
+                                </div>
+
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="text-xs font-extrabold uppercase text-slate-700">
                                         <i className="fa-solid fa-camera-retro text-violet-600" /> Nearest Places from {selectedHotel.name}

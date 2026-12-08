@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, getAdminToken, setAdminToken } from '../lib/api';
+import { api, setAdminToken } from '../lib/api';
 
 export default function AdminLogin() {
     const navigate = useNavigate();
@@ -8,15 +8,6 @@ export default function AdminLogin() {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
-
-    useEffect(() => {
-        if (!getAdminToken()) return;
-        api.get('/auth/me')
-            .then(({ data }) => {
-                if (data.authenticated) navigate('/admin', { replace: true });
-            })
-            .catch(() => setAdminToken(null));
-    }, [navigate]);
 
     async function handleSubmit(e) {
         e.preventDefault();
@@ -93,7 +84,9 @@ export default function AdminLogin() {
                         <Link to="/" className="text-blue-600 hover:underline font-semibold flex items-center gap-1">
                             <i className="fa-solid fa-arrow-left" /> Back to Public Website
                         </Link>
-                        <span>MySQL: hotel_trvl</span>
+                        <Link to="/owner/login" className="text-emerald-700 hover:underline font-semibold">
+                            Hotel Owner Login →
+                        </Link>
                     </div>
                 </form>
             </div>

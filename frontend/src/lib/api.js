@@ -1,25 +1,36 @@
 import axios from 'axios';
 
 const TOKEN_KEY = 'travelmap_admin_token';
+const OWNER_TOKEN_KEY = 'travelmap_owner_token';
+const VISITOR_TOKEN_KEY = 'travelmap_visitor_token';
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
 
-export const api = axios.create({
-    baseURL: API_BASE_URL,
-    headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-    },
-});
+function createClient(storageKey) {
+    const client = axios.create({
+        baseURL: API_BASE_URL,
+        headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+        },
+    });
 
-// Automatically attach Bearer Token to every outgoing request when logged in
-api.interceptors.request.use((config) => {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-});
+    client.interceptors.request.use((config) => {
+        if (storageKey) {
+            const token = localStorage.getItem(storageKey);
+            if (token) {
+                config.headers.Authorization = `Bearer ${token}`;
+            }
+        }
+        return config;
+    });
+
+    return client;
+}
+
+export const api = createClient(TOKEN_KEY);
+export const ownerApi = createClient(OWNER_TOKEN_KEY);
+export const visitorApi = createClient(VISITOR_TOKEN_KEY);
 
 export function setAdminToken(token) {
     if (token) localStorage.setItem(TOKEN_KEY, token);
@@ -28,6 +39,24 @@ export function setAdminToken(token) {
 
 export function getAdminToken() {
     return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setOwnerToken(token) {
+    if (token) localStorage.setItem(OWNER_TOKEN_KEY, token);
+    else localStorage.removeItem(OWNER_TOKEN_KEY);
+}
+
+export function getOwnerToken() {
+    return localStorage.getItem(OWNER_TOKEN_KEY);
+}
+
+export function setVisitorToken(token) {
+    if (token) localStorage.setItem(VISITOR_TOKEN_KEY, token);
+    else localStorage.removeItem(VISITOR_TOKEN_KEY);
+}
+
+export function getVisitorToken() {
+    return localStorage.getItem(VISITOR_TOKEN_KEY);
 }
 
 export const VEHICLES = {

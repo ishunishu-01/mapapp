@@ -13,9 +13,14 @@ class PublicMapController extends Controller
      */
     public function index(): JsonResponse
     {
+        $hotels = Hotel::with([
+            'owner:id,name',
+            'packages' => fn ($q) => $q->where('is_active', true)->orderByDesc('id'),
+        ])->orderByDesc('id')->get();
+
         return response()->json([
             'ok' => true,
-            'hotels' => Hotel::orderByDesc('id')->get(),
+            'hotels' => $hotels,
             'spots' => TouristSpot::orderByDesc('id')->get(),
         ]);
     }

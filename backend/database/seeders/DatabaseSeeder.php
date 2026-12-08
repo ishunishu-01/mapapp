@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Hotel;
+use App\Models\HotelPackage;
 use App\Models\TouristSpot;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -17,7 +18,33 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Travel Admin',
                 'password' => Hash::make('admin123'),
+                'role' => User::ROLE_ADMIN,
                 'is_admin' => true,
+                'is_active' => true,
+            ]
+        );
+
+        $sampleOwner = User::firstOrCreate(
+            ['email' => 'owner@travelmap.lk'],
+            [
+                'name' => 'Kandy Resort Owner',
+                'password' => Hash::make('owner123'),
+                'role' => User::ROLE_HOTEL_OWNER,
+                'phone' => '+94 77 123 4567',
+                'is_admin' => false,
+                'is_active' => true,
+            ]
+        );
+
+        User::firstOrCreate(
+            ['email' => 'visitor@travelmap.lk'],
+            [
+                'name' => 'Site Visitor',
+                'password' => Hash::make('visitor123'),
+                'role' => User::ROLE_USER,
+                'phone' => '+94 71 987 6543',
+                'is_admin' => false,
+                'is_active' => true,
             ]
         );
 
@@ -74,6 +101,31 @@ class DatabaseSeeder extends Seeder
                     'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Beauty_of_Sigiriya_by_Binuka.jpg/640px-Beauty_of_Sigiriya_by_Binuka.jpg',
                     'description' => 'Ancient 5th-century rock fortress and UNESCO World Heritage palace ruins.',
                 ],
+            ]);
+        }
+
+        // Assign sample hotel owner to one unassigned hotel if they don't own one yet
+        if (!$sampleOwner->hotel()->exists()) {
+            $firstUnowned = Hotel::whereNull('owner_id')->orderBy('id')->first();
+            if ($firstUnowned) {
+                $firstUnowned->update([
+                    'owner_id' => $sampleOwner->id,
+                    'amenities' => $firstUnowned->amenities ?: ['Free Wi-Fi', 'Swimming Pool', 'Breakfast Included', 'Free Parking'],
+                ]);
+            }
+        }
+
+        $ownerHotel = $sampleOwner->hotel()->first();
+        if ($ownerHotel && HotelPackage::where('hotel_id', $ownerHotel->id)->count() === 0) {
+            HotelPackage::create([
+                'hotel_id' => $ownerHotel->id,
+                'title' => 'Cultural Escape Weekend Package',
+                'price_lkr' => 45000,
+                'duration' => '2 Nights / 3 Days',
+                'included_things' => 'Daily Breakfast, Pool & Spa Access, Guided Kandy Temple Shuttle',
+                'photo_url' => $ownerHotel->photo_url,
+                'description' => 'Relaxing 2-night stay with complimentary breakfast and cultural city tour transport.',
+                'is_active' => true,
             ]);
         }
     }

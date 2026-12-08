@@ -11,10 +11,10 @@ class EnsureAdmin
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if (!$user || !$user->is_admin) {
+        if (!$user || !$user->isAdmin() || !$user->is_active) {
             return response()->json([
                 'ok' => false,
-                'error' => 'Unauthorized. Admin Bearer token required.',
+                'error' => 'Unauthorized. Active Admin Bearer token required.',
             ], 401);
         }
 

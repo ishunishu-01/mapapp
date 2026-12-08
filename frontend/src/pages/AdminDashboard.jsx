@@ -4,6 +4,7 @@ import L from 'leaflet';
 import { api, getAdminToken, setAdminToken } from '../lib/api';
 
 const EMPTY_HOTEL = {
+    owner_id: '',
     name: '',
     category: 'Hotel',
     city: '',
@@ -23,6 +24,16 @@ const EMPTY_SPOT = {
     description: '',
 };
 
+const EMPTY_USER = {
+    name: '',
+    email: '',
+    password: '',
+    role: 'hotel_owner',
+    phone: '',
+    is_active: true,
+    hotel_id: '',
+};
+
 export default function AdminDashboard() {
     const navigate = useNavigate();
     const mapContainerRef = useRef(null);
@@ -35,8 +46,12 @@ export default function AdminDashboard() {
     const [tab, setTab] = useState('hotels');
     const [hotels, setHotels] = useState([]);
     const [spots, setSpots] = useState([]);
+    const [users, setUsers] = useState([]);
+    const [userFilter, setUserFilter] = useState('all');
     const [editingId, setEditingId] = useState(null);
+    const [editingUserId, setEditingUserId] = useState(null);
     const [form, setForm] = useState(EMPTY_HOTEL);
+    const [userForm, setUserForm] = useState(EMPTY_USER);
     const [saving, setSaving] = useState(false);
     const [findingPhoto, setFindingPhoto] = useState(false);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -51,7 +66,7 @@ export default function AdminDashboard() {
         }
         api.get('/auth/me')
             .then(({ data }) => {
-                if (!data.authenticated) {
+                if (!data.authenticated || !data.user?.is_admin) {
                     setAdminToken(null);
                     navigate('/admin/login', { replace: true });
                 } else {
@@ -67,9 +82,13 @@ export default function AdminDashboard() {
 
     async function loadAll() {
         try {
-            const { data } = await api.get('/hotels');
-            setHotels(data.hotels || []);
-            setSpots(data.spots || []);
+            const [pubRes, usersRes] = await Promise.all([
+                api.get('/hotels'),
+                api.get('/admin/users'),
+            ]);
+            setHotels(pubRes.data.hotels || []);
+            setSpots(pubRes.data.spots || []);
+            setUsers(usersRes.data.users || []);
         } catch {
             setMsg({ type: 'err', text: 'Could not reach Laravel API backend.' });
         }
@@ -164,8 +183,14 @@ export default function AdminDashboard() {
     function switchTab(nextTab) {
         setTab(nextTab);
         setEditingId(null);
-        setForm(nextTab === 'hotels' ? EMPTY_HOTEL : EMPTY_SPOT);
+        setEditingUserId(null);
+        if (nextTab === 'hotels') setForm(EMPTY_HOTEL);
+        else if (nextTab === 'spots') setForm(EMPTY_SPOT);
+        else setUserForm(EMPTY_USER);
         setMsg({ type: '', text: '' });
+        if (nextTab !== 'users') {
+            setTimeout(() => mapRef.current?.invalidateSize(), 60);
+        }
     }
 
     function movePicker(lat, lng, zoom = 14) {
@@ -209,6 +234,7 @@ export default function AdminDashboard() {
         const endpointBase = tab === 'hotels' ? '/admin/hotels' : '/admin/spots';
         const payload = {
             ...form,
+            owner_id: tab === 'hotels' ? (form.owner_id ? parseInt(form.owner_id, 10) : null) : undefined,
             lat: parseFloat(form.lat),
             lng: parseFloat(form.lng),
             price_lkr: tab === 'hotels' ? parseInt(form.price_lkr || '0', 10) : undefined,
@@ -242,6 +268,7 @@ export default function AdminDashboard() {
         setMsg({ type: '', text: '' });
         if (tab === 'hotels') {
             setForm({
+                owner_id: item.owner_id ? String(item.owner_id) : '',
                 name: item.name || '',
                 category: item.category || 'Hotel',
                 city: item.city || '',
@@ -284,6 +311,72 @@ export default function AdminDashboard() {
         await api.post('/admin/logout').catch(() => {});
         setAdminToken(null);
         navigate('/admin/login', { replace: true });
+    }
+
+    async function handleUserSubmit(e) {
+        e.preventDefault();
+        setSaving(true);
+        setMsg({ type: '', text: '' });
+
+        const payload = {
+            name: userForm.name,
+            email: userForm.email,
+            role: userForm.role,
+            phone: userForm.phone || null,
+            is_active: !!userForm.is_active,
+            hotel_id: userForm.role === 'hotel_owner' && userForm.hotel_id ? parseInt(userForm.hotel_id, 10) : null,
+        };
+        if (userForm.password.trim()) {
+            payload.password = userForm.password;
+        }
+
+        try {
+            if (editingUserId) {
+                await api.put(`/admin/users/${editingUserId}`, payload);
+                setMsg({ type: 'ok', text: 'User account updated!' });
+            } else {
+                await api.post('/admin/users', payload);
+                setMsg({ type: 'ok', text: 'New user account created!' });
+            }
+            setEditingUserId(null);
+            setUserForm(EMPTY_USER);
+            await loadAll();
+        } catch (err) {
+            const errs = err.response?.data?.errors;
+            const firstErr = errs ? Object.values(errs).flat()[0] : null;
+            setMsg({ type: 'err', text: firstErr || err.response?.data?.error || 'Could not save user.' });
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    function startEditUser(u) {
+        setEditingUserId(u.id);
+        setMsg({ type: '', text: '' });
+        setUserForm({
+            name: u.name || '',
+            email: u.email || '',
+            password: '',
+            role: u.role || 'user',
+            phone: u.phone || '',
+            is_active: u.is_active !== false,
+            hotel_id: u.hotel?.id ? String(u.hotel.id) : '',
+        });
+    }
+
+    async function handleDeleteUser(u) {
+        if (!window.confirm(`Delete account "${u.name}" (${u.email})?`)) return;
+        try {
+            await api.delete(`/admin/users/${u.id}`);
+            if (editingUserId === u.id) {
+                setEditingUserId(null);
+                setUserForm(EMPTY_USER);
+            }
+            await loadAll();
+            setMsg({ type: 'ok', text: `Deleted account ${u.email}.` });
+        } catch (err) {
+            setMsg({ type: 'err', text: err.response?.data?.error || 'Could not delete user.' });
+        }
     }
 
     async function autoFindPhoto() {
@@ -379,6 +472,8 @@ export default function AdminDashboard() {
     }
 
     const activeItems = tab === 'hotels' ? hotels : spots;
+    const hotelOwners = users.filter((u) => u.role === 'hotel_owner');
+    const filteredUsers = userFilter === 'all' ? users : users.filter((u) => u.role === userFilter);
 
     return (
         <div className="min-h-screen bg-slate-100 flex flex-col">
@@ -397,6 +492,12 @@ export default function AdminDashboard() {
 
                 <div className="flex items-center gap-2">
                     <Link
+                        to="/owner/login"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-xs font-bold flex items-center gap-1.5 border border-emerald-700"
+                    >
+                        <i className="fa-solid fa-hotel text-amber-300" /> Owner Portal
+                    </Link>
+                    <Link
                         to="/"
                         className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5 border border-slate-700"
                     >
@@ -413,25 +514,250 @@ export default function AdminDashboard() {
 
             <main className="max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
                 <div className="lg:col-span-6 flex flex-col gap-4">
-                    <div className="flex gap-2 bg-white p-1.5 rounded-xl shadow-sm border border-slate-200">
+                    <div className="flex gap-1.5 bg-white p-1.5 rounded-xl shadow-sm border border-slate-200">
                         <button
                             onClick={() => switchTab('hotels')}
-                            className={`flex-1 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
+                            className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
                                 tab === 'hotels' ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-600 hover:bg-slate-100'
                             }`}
                         >
-                            <i className="fa-solid fa-hotel" /> Hotels  ({hotels.length})
+                            <i className="fa-solid fa-hotel" /> Hotels ({hotels.length})
                         </button>
                         <button
                             onClick={() => switchTab('spots')}
-                            className={`flex-1 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
+                            className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
                                 tab === 'spots' ? 'bg-violet-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
                             }`}
                         >
-                            <i className="fa-solid fa-landmark" /> Tourist Spots ({spots.length})
+                            <i className="fa-solid fa-landmark" /> Spots ({spots.length})
+                        </button>
+                        <button
+                            onClick={() => switchTab('users')}
+                            className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                                tab === 'users' ? 'bg-blue-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
+                            }`}
+                        >
+                            <i className="fa-solid fa-users-gear" /> Owners & Users ({users.length})
                         </button>
                     </div>
 
+                    {tab === 'users' ? (
+                        <>
+                            <form onSubmit={handleUserSubmit} className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h2 className="font-extrabold text-slate-800 text-sm sm:text-base">
+                                        {editingUserId ? 'Edit Account' : 'Create Hotel Owner / Site User'}
+                                    </h2>
+                                    {editingUserId && (
+                                        <button
+                                            type="button"
+                                            onClick={() => { setEditingUserId(null); setUserForm(EMPTY_USER); }}
+                                            className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                                        >
+                                            Cancel Edit
+                                        </button>
+                                    )}
+                                </div>
+
+                                {msg.text && (
+                                    <div
+                                        className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
+                                            msg.type === 'ok'
+                                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                                : 'bg-red-50 border-red-200 text-red-700'
+                                        }`}
+                                    >
+                                        {msg.text}
+                                    </div>
+                                )}
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Full Name *</label>
+                                        <input
+                                            type="text"
+                                            required
+                                            value={userForm.name}
+                                            onChange={(e) => setUserForm({ ...userForm, name: e.target.value })}
+                                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-blue-600 outline-none"
+                                            placeholder="e.g. Nimal Jayasinghe"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Role *</label>
+                                        <select
+                                            value={userForm.role}
+                                            onChange={(e) => setUserForm({ ...userForm, role: e.target.value, hotel_id: e.target.value === 'hotel_owner' ? userForm.hotel_id : '' })}
+                                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:border-blue-600 outline-none"
+                                        >
+                                            <option value="hotel_owner">Hotel Owner (1 Hotel)</option>
+                                            <option value="user">Site User / Visitor</option>
+                                            <option value="admin">System Admin</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Email *</label>
+                                        <input
+                                            type="email"
+                                            required
+                                            value={userForm.email}
+                                            onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-blue-600 outline-none"
+                                            placeholder="owner@hotel.lk"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                                            Password {editingUserId ? '(blank = keep current)' : '*'}
+                                        </label>
+                                        <input
+                                            type="password"
+                                            required={!editingUserId}
+                                            minLength={6}
+                                            value={userForm.password}
+                                            onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-blue-600 outline-none"
+                                            placeholder="Minimum 6 characters"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Phone</label>
+                                        <input
+                                            type="text"
+                                            value={userForm.phone}
+                                            onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-blue-600 outline-none"
+                                            placeholder="+94 77 123 4567"
+                                        />
+                                    </div>
+                                    {userForm.role === 'hotel_owner' && (
+                                        <div>
+                                            <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                                                Assigned Hotel (1 per Owner)
+                                            </label>
+                                            <select
+                                                value={userForm.hotel_id}
+                                                onChange={(e) => setUserForm({ ...userForm, hotel_id: e.target.value })}
+                                                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:border-blue-600 outline-none"
+                                            >
+                                                <option value="">— Unassigned —</option>
+                                                {hotels.map((h) => {
+                                                    const takenByOther = h.owner_id && Number(h.owner_id) !== Number(editingUserId);
+                                                    return (
+                                                        <option key={h.id} value={h.id} disabled={Boolean(takenByOther)}>
+                                                            {h.name}{h.city ? ` (${h.city})` : ''}{takenByOther ? ` — Owned by ${h.owner?.name || 'another'}` : ''}
+                                                        </option>
+                                                    );
+                                                })}
+                                            </select>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={userForm.is_active}
+                                        onChange={(e) => setUserForm({ ...userForm, is_active: e.target.checked })}
+                                    />
+                                    Account active (can sign in)
+                                </label>
+
+                                <button
+                                    type="submit"
+                                    disabled={saving}
+                                    className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow cursor-pointer"
+                                >
+                                    <i className="fa-solid fa-user-check" />
+                                    <span>{saving ? 'Saving...' : editingUserId ? 'Update User Account' : 'Create Account'}</span>
+                                </button>
+                            </form>
+
+                            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5 max-h-96 overflow-y-auto">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-extrabold uppercase text-slate-500">
+                                        Accounts ({filteredUsers.length})
+                                    </span>
+                                    <div className="flex gap-1">
+                                        {[
+                                            ['all', 'All'],
+                                            ['hotel_owner', 'Owners'],
+                                            ['user', 'Visitors'],
+                                            ['admin', 'Admins'],
+                                        ].map(([k, lbl]) => (
+                                            <button
+                                                key={k}
+                                                type="button"
+                                                onClick={() => setUserFilter(k)}
+                                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer ${
+                                                    userFilter === k ? 'bg-slate-800 text-white border-slate-800' : 'bg-slate-50 text-slate-600 border-slate-200'
+                                                }`}
+                                            >
+                                                {lbl}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {filteredUsers.map((u) => (
+                                    <div
+                                        key={u.id}
+                                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="text-sm font-bold text-slate-800 truncate">{u.name}</span>
+                                                <span
+                                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                                        u.role === 'admin'
+                                                            ? 'bg-amber-100 text-amber-800'
+                                                            : u.role === 'hotel_owner'
+                                                            ? 'bg-emerald-100 text-emerald-800'
+                                                            : 'bg-sky-100 text-sky-800'
+                                                    }`}
+                                                >
+                                                    {u.role === 'hotel_owner' ? 'Hotel Owner' : u.role === 'admin' ? 'Admin' : 'Site Visitor'}
+                                                </span>
+                                                {!u.is_active && (
+                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
+                                                        Inactive
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="text-xs text-slate-500 truncate">
+                                                {u.email}{u.phone ? ` · ${u.phone}` : ''}
+                                            </div>
+                                            {u.role === 'hotel_owner' && (
+                                                <div className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                                                    <i className="fa-solid fa-hotel mr-1" />
+                                                    {u.hotel ? `Hotel: ${u.hotel.name}` : 'No hotel assigned yet'}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => startEditUser(u)}
+                                                className="px-2.5 py-1.5 rounded-lg bg-blue-100 text-blue-700 hover:bg-blue-200 text-xs font-bold cursor-pointer"
+                                            >
+                                                <i className="fa-solid fa-pen" /> Edit
+                                            </button>
+                                            {u.id !== adminUser?.id && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteUser(u)}
+                                                    className="px-2.5 py-1.5 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 text-xs font-bold cursor-pointer"
+                                                >
+                                                    <i className="fa-solid fa-trash" />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </>
+                    ) : (
+                    <>
                     <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
                         <div className="flex items-center justify-between">
                             <h2 className="font-extrabold text-slate-800 text-sm sm:text-base">
@@ -527,6 +853,26 @@ export default function AdminDashboard() {
                                             onChange={(e) => setForm({ ...form, price_lkr: e.target.value })}
                                             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-blue-600 outline-none"
                                         />
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                        <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                                            Hotel Owner (1 Owner per Hotel · Owner manages packages)
+                                        </label>
+                                        <select
+                                            value={form.owner_id}
+                                            onChange={(e) => setForm({ ...form, owner_id: e.target.value })}
+                                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:border-blue-600 outline-none"
+                                        >
+                                            <option value="">— No Owner Assigned —</option>
+                                            {hotelOwners.map((owner) => {
+                                                const otherHotel = owner.hotel && Number(owner.hotel.id) !== Number(editingId);
+                                                return (
+                                                    <option key={owner.id} value={owner.id} disabled={Boolean(otherHotel)}>
+                                                        {owner.name} ({owner.email}){otherHotel ? ` — Assigned to ${owner.hotel.name}` : ''}
+                                                    </option>
+                                                );
+                                            })}
+                                        </select>
                                     </div>
                                 </>
                             )}
@@ -639,6 +985,12 @@ export default function AdminDashboard() {
                                         {' · '}
                                         {Number(item.lat).toFixed(4)}, {Number(item.lng).toFixed(4)}
                                     </div>
+                                    {tab === 'hotels' && (
+                                        <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                                            {item.owner ? `Owner: ${item.owner.name}` : 'No owner assigned'}
+                                            {Array.isArray(item.packages) && item.packages.length > 0 ? ` · ${item.packages.length} package(s)` : ''}
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                     <button
@@ -657,9 +1009,34 @@ export default function AdminDashboard() {
                             </div>
                         ))}
                     </div>
+                    </>
+                    )}
                 </div>
 
-                <div className="lg:col-span-6 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200 flex flex-col gap-3 min-h-[450px]">
+                {tab === 'users' && (
+                    <div className="lg:col-span-6 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                        <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                            <i className="fa-solid fa-shield-halved text-blue-600" />
+                            System Roles Overview (3 Roles)
+                        </h3>
+                        <div className="space-y-3 text-xs text-slate-600">
+                            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+                                <div className="font-extrabold text-amber-900 text-sm mb-1">1. System Admin (`/admin/login`)</div>
+                                <p>Creates and manages Hotels (assigning 1 Owner per Hotel), Tourist Spots, Hotel Owner accounts, and Site User accounts. Admins do <b>not</b> add or modify hotel packages.</p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                                <div className="font-extrabold text-emerald-900 text-sm mb-1">2. Hotel Owner (`/owner/login`)</div>
+                                <p>Logs into their dedicated Hotel Owner Portal to manage packages (rates, duration, included items, photos) and amenities/things strictly for their own assigned hotel.</p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200">
+                                <div className="font-extrabold text-sky-900 text-sm mb-1">3. Site User / Visitor (`/` & `/login`)</div>
+                                <p>Explores hotels, tourist spots, routes, hotel amenities, and packages freely on the public map, and can optionally register or sign in.</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                <div className={`lg:col-span-6 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200 flex-col gap-3 min-h-[450px] ${tab === 'users' ? 'hidden' : 'flex'}`}>
                     <div className="flex flex-col gap-2">
                         <div className="text-xs font-extrabold uppercase text-slate-600">
                             <i className="fa-solid fa-map-pin text-red-500" /> Click or drag crosshair on map to pick coordinates
