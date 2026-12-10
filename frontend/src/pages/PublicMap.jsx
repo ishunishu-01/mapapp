@@ -13,6 +13,17 @@ function escHtml(s) {
     }[c]));
 }
 
+function haversineMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 function getStepIcon(step) {
     const t = step.maneuver?.type || '';
     const m = step.maneuver?.modifier || '';
@@ -91,6 +102,11 @@ export default function PublicMap() {
     const [hotelsOpen, setHotelsOpen] = useState(false);
     const [searchQ, setSearchQ] = useState('');
     const [searchItems, setSearchItems] = useState([]);
+    const [searchHotelMatches, setSearchHotelMatches] = useState([]);
+    const [areaPlace, setAreaPlace] = useState(null); // { name, lat, lng }
+    const [hotelFilter, setHotelFilter] = useState('');
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const suppressSearchRef = useRef(false);
     const [status, setStatus] = useState({ msg: 'Waiting for GPS...', kind: '' });
     const [tip, setTip] = useState('');
 
@@ -378,25 +394,65 @@ export default function PublicMap() {
         });
     }, [customSpots]);
 
-    // Search debounce
+    // Search debounce (Places + Area-Related Hotels)
     useEffect(() => {
+        if (suppressSearchRef.current) {
+            suppressSearchRef.current = false;
+            return;
+        }
         const q = searchQ.trim();
         if (q.length < 2) {
             setSearchItems([]);
+            setSearchHotelMatches([]);
             return;
         }
         const timer = setTimeout(async () => {
+            const ql = q.toLowerCase();
+            const buildHotelMatches = (refLat, refLng, refLabel) => {
+                const scored = hotels
+                    .map((h) => {
+                        const textHit =
+                            (h.name || '').toLowerCase().includes(ql) ||
+                            (h.city || '').toLowerCase().includes(ql) ||
+                            (h.category || '').toLowerCase().includes(ql);
+                        const dist =
+                            typeof refLat === 'number' && typeof refLng === 'number'
+                                ? haversineMeters(refLat, refLng, h.lat, h.lng)
+                                : null;
+                        const nearHit = dist !== null && dist <= 25000;
+                        if (!textHit && !nearHit) return null;
+                        return {
+                            ...h,
+                            _textHit: textHit,
+                            _dist: dist,
+                            _refLabel: refLabel || h.city || '',
+                        };
+                    })
+                    .filter(Boolean);
+
+                scored.sort((a, b) => {
+                    if (a._textHit !== b._textHit) return a._textHit ? -1 : 1;
+                    if (a._dist !== null && b._dist !== null) return a._dist - b._dist;
+                    return 0;
+                });
+                return scored.slice(0, 6);
+            };
+
             const coordMatch = q.match(/^([-\d.]+)\s*,\s*([-\d.]+)$/);
             if (coordMatch) {
+                const clat = +coordMatch[1];
+                const clng = +coordMatch[2];
+                const label = `${parseFloat(coordMatch[1]).toFixed(4)}, ${parseFloat(coordMatch[2]).toFixed(4)}`;
                 setSearchItems([
                     {
                         id: 'coord',
-                        name: `${parseFloat(coordMatch[1]).toFixed(4)}, ${parseFloat(coordMatch[2]).toFixed(4)}`,
+                        name: label,
                         sub: 'Custom Coordinates',
-                        lat: +coordMatch[1],
-                        lng: +coordMatch[2],
+                        lat: clat,
+                        lng: clng,
                     },
                 ]);
+                setSearchHotelMatches(buildHotelMatches(clat, clng, label));
                 return;
             }
             try {
@@ -404,21 +460,23 @@ export default function PublicMap() {
                     `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`
                 );
                 const d = await res.json();
-                setSearchItems(
-                    (d.results || []).map((r) => ({
-                        id: r.id,
-                        name: r.name,
-                        sub: [r.admin1, r.country].filter(Boolean).join(', '),
-                        lat: r.latitude,
-                        lng: r.longitude,
-                    }))
-                );
+                const places = (d.results || []).map((r) => ({
+                    id: r.id,
+                    name: r.name,
+                    sub: [r.admin1, r.country].filter(Boolean).join(', '),
+                    lat: r.latitude,
+                    lng: r.longitude,
+                }));
+                setSearchItems(places);
+                const first = places[0];
+                setSearchHotelMatches(buildHotelMatches(first?.lat, first?.lng, first?.name));
             } catch {
                 setSearchItems([]);
+                setSearchHotelMatches(buildHotelMatches(null, null, ''));
             }
         }, 250);
         return () => clearTimeout(timer);
-    }, [searchQ]);
+    }, [searchQ, hotels]);
 
     function placeMarkerA(ll, title) {
         const map = mapRef.current;
@@ -471,9 +529,23 @@ export default function PublicMap() {
         mrkBRef.current = m;
     }
 
+    function onPickSearchHotel(hotel) {
+        setSearchItems([]);
+        setSearchHotelMatches([]);
+        suppressSearchRef.current = true;
+        setSearchQ(hotel.name);
+        setDrawerTab('hotels');
+        setHotelsOpen(true);
+        setTrayOpen(false);
+        exploreAroundHotel(hotel, radiusKm);
+    }
+
     function onPickSearch(item) {
         setSearchItems([]);
+        setSearchHotelMatches([]);
+        suppressSearchRef.current = true;
         setSearchQ(item.name);
+        setAreaPlace({ name: item.name, lat: item.lat, lng: item.lng });
         const ll = [item.lat, item.lng];
 
         if (modeRef.current === 'gps') {
@@ -945,6 +1017,9 @@ export default function PublicMap() {
         clearPoints();
         setSearchQ('');
         setSearchItems([]);
+        setSearchHotelMatches([]);
+        setAreaPlace(null);
+        setHotelFilter('');
         setTip('');
         setCardMin(true);
         setMode('gps');
@@ -1152,8 +1227,42 @@ export default function PublicMap() {
 
     const activeVeh = VEHICLES[vehicle];
 
+    const AREA_RADIUS_METERS = 35000;
+    const areaEnrichedHotels = hotels.map((h) => {
+        const distToArea = areaPlace ? haversineMeters(areaPlace.lat, areaPlace.lng, h.lat, h.lng) : null;
+        return { ...h, _distToArea: distToArea };
+    });
+
+    const qHotelFilter = hotelFilter.trim().toLowerCase();
+    const textFilteredHotels = qHotelFilter
+        ? areaEnrichedHotels.filter(
+              (h) =>
+                  (h.name || '').toLowerCase().includes(qHotelFilter) ||
+                  (h.city || '').toLowerCase().includes(qHotelFilter) ||
+                  (h.category || '').toLowerCase().includes(qHotelFilter) ||
+                  (h.description || '').toLowerCase().includes(qHotelFilter)
+          )
+        : areaEnrichedHotels;
+
+    const areaNearbyMatches = areaPlace
+        ? textFilteredHotels
+              .filter(
+                  (h) =>
+                      (h._distToArea !== null && h._distToArea <= AREA_RADIUS_METERS) ||
+                      (h.city || '').toLowerCase().includes(areaPlace.name.toLowerCase()) ||
+                      (h.name || '').toLowerCase().includes(areaPlace.name.toLowerCase())
+              )
+              .sort((a, b) => (a._distToArea ?? 0) - (b._distToArea ?? 0))
+        : [];
+
+    const displayedHotels = areaPlace
+        ? areaNearbyMatches.length > 0
+            ? areaNearbyMatches
+            : [...textFilteredHotels].sort((a, b) => (a._distToArea ?? 0) - (b._distToArea ?? 0))
+        : textFilteredHotels;
+
     return (
-        <div className="relative h-screen w-screen overflow-hidden select-none">
+        <div className="relative h-dvh w-screen overflow-hidden select-none">
             {/* TOP-RIGHT PORTALS & VISITOR ACCOUNT (Desktop) */}
             <div className="hidden lg:flex items-center gap-1.5 absolute top-3 right-3 z-[1000] bg-white/95 px-2.5 py-1.5 rounded-full shadow-lg border border-slate-200 text-xs">
                 {visitorUser ? (
@@ -1199,19 +1308,19 @@ export default function PublicMap() {
                             type="text"
                             value={searchQ}
                             onChange={(e) => setSearchQ(e.target.value)}
-                            placeholder="Search Sri Lanka place or address..."
+                            placeholder="Search Sri Lanka place or area hotels..."
                             className="flex-1 bg-transparent outline-none text-sm text-slate-900 min-w-0"
                         />
                         {searchQ && (
                             <button
-                                onClick={() => { setSearchQ(''); setSearchItems([]); }}
+                                onClick={() => { setSearchQ(''); setSearchItems([]); setSearchHotelMatches([]); }}
                                 className="text-slate-400 hover:text-slate-700 text-sm px-1 cursor-pointer"
                             >
                                 <i className="fa-solid fa-xmark" />
                             </button>
                         )}
                         <button
-                            onClick={() => { setHotelsOpen(!hotelsOpen); setTrayOpen(false); }}
+                            onClick={() => { setHotelsOpen(!hotelsOpen); setTrayOpen(false); setMobileMenuOpen(false); }}
                             className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border shrink-0 cursor-pointer transition ${
                                 hotelsOpen
                                     ? 'bg-amber-600 text-white border-amber-700 shadow'
@@ -1222,7 +1331,7 @@ export default function PublicMap() {
                             <span className="hidden sm:inline">Hotels</span>
                         </button>
                         <button
-                            onClick={() => { setTrayOpen(!trayOpen); setHotelsOpen(false); }}
+                            onClick={() => { setTrayOpen(!trayOpen); setHotelsOpen(false); setMobileMenuOpen(false); }}
                             className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border shrink-0 cursor-pointer transition ${
                                 trayOpen
                                     ? 'bg-blue-600 text-white border-blue-700 shadow'
@@ -1233,26 +1342,144 @@ export default function PublicMap() {
                             <span className="hidden sm:inline">{activeVeh.name}</span>
                             <i className={`fa-solid fa-chevron-down text-[10px] transition-transform ${trayOpen ? 'rotate-180' : ''}`} />
                         </button>
+                        <button
+                            onClick={() => { setMobileMenuOpen(!mobileMenuOpen); setTrayOpen(false); setHotelsOpen(false); }}
+                            title="Account & Portals"
+                            className={`lg:hidden w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center border shrink-0 cursor-pointer transition ${
+                                mobileMenuOpen
+                                    ? 'bg-slate-800 text-white border-slate-800'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                            }`}
+                        >
+                            <i className="fa-solid fa-user-circle" />
+                        </button>
                     </div>
 
-                    {searchItems.length > 0 && (
-                        <div className="absolute left-0 right-0 top-[calc(100%+6px)] bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-64 overflow-y-auto z-[1002]">
-                            {searchItems.map((it) => (
-                                <button
-                                    key={it.id}
-                                    onClick={() => onPickSearch(it)}
-                                    className="w-full text-left flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 border-b border-slate-100 last:border-none cursor-pointer"
+                    {mobileMenuOpen && (
+                        <div className="lg:hidden absolute right-0 top-[calc(100%+6px)] w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-[1003] flex flex-col gap-1 text-xs">
+                            {visitorUser ? (
+                                <div className="flex items-center justify-between px-2.5 py-1.5 bg-blue-50 rounded-xl">
+                                    <span className="font-bold text-blue-800 truncate">{visitorUser.name}</span>
+                                    <button
+                                        onClick={() => { setMobileMenuOpen(false); handleVisitorLogout(); }}
+                                        className="text-red-600 font-bold cursor-pointer ml-2"
+                                    >
+                                        Sign Out
+                                    </button>
+                                </div>
+                            ) : (
+                                <Link
+                                    to="/login"
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className="px-3 py-2 rounded-xl hover:bg-blue-50 text-blue-700 font-bold flex items-center gap-2"
                                 >
-                                    <i className="fa-solid fa-location-dot text-blue-600" />
-                                    <div className="min-w-0">
-                                        <div className="text-sm font-bold text-slate-900 truncate">{it.name}</div>
-                                        <div className="text-xs text-slate-500 truncate">{it.sub}</div>
+                                    <i className="fa-solid fa-user" /> Visitor Sign In / Register
+                                </Link>
+                            )}
+                            <Link
+                                to="/owner/login"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="px-3 py-2 rounded-xl hover:bg-emerald-50 text-emerald-800 font-bold flex items-center gap-2"
+                            >
+                                <i className="fa-solid fa-hotel" /> Hotel Owner Portal
+                            </Link>
+                            <Link
+                                to="/admin/login"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="px-3 py-2 rounded-xl hover:bg-slate-100 text-slate-700 font-bold flex items-center gap-2"
+                            >
+                                <i className="fa-solid fa-user-shield" /> System Admin Login
+                            </Link>
+                        </div>
+                    )}
+
+                    {(searchHotelMatches.length > 0 || searchItems.length > 0) && (
+                        <div className="absolute left-0 right-0 top-[calc(100%+6px)] bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-80 overflow-y-auto z-[1002]">
+                            {searchHotelMatches.length > 0 && (
+                                <div className="border-b border-slate-200">
+                                    <div className="px-4 py-1.5 bg-amber-50 text-[10px] font-extrabold uppercase text-amber-900 flex items-center justify-between">
+                                        <span><i className="fa-solid fa-hotel mr-1" /> Area Hotels ({searchHotelMatches.length})</span>
+                                        <span className="text-amber-700 font-semibold">Tap to view packages</span>
                                     </div>
-                                </button>
-                            ))}
+                                    {searchHotelMatches.map((h) => (
+                                        <button
+                                            key={`sh-${h.id}`}
+                                            onClick={() => onPickSearchHotel(h)}
+                                            className="w-full text-left flex items-center justify-between gap-2 px-4 py-2 hover:bg-amber-50/70 border-b border-slate-100 last:border-none cursor-pointer"
+                                        >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <i className="fa-solid fa-hotel text-amber-600 shrink-0" />
+                                                <div className="min-w-0">
+                                                    <div className="text-sm font-bold text-slate-900 truncate">{h.name}</div>
+                                                    <div className="text-xs text-slate-500 truncate">
+                                                        {h.city || h.category}
+                                                        {h._dist !== null && ` · ${fmtDist(h._dist)} from ${h._refLabel}`}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="shrink-0 text-right">
+                                                {h.price_lkr > 0 && (
+                                                    <div className="text-[11px] font-extrabold text-amber-700">
+                                                        LKR {Number(h.price_lkr).toLocaleString()}
+                                                    </div>
+                                                )}
+                                                {Array.isArray(h.packages) && h.packages.length > 0 && (
+                                                    <div className="text-[10px] font-bold text-emerald-700">
+                                                        {h.packages.length} Pkg{h.packages.length > 1 ? 's' : ''}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {searchItems.length > 0 && (
+                                <div>
+                                    <div className="px-4 py-1.5 bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500">
+                                        <i className="fa-solid fa-location-dot mr-1 text-blue-600" /> Places (Get Directions & Area Hotels)
+                                    </div>
+                                    {searchItems.map((it) => (
+                                        <button
+                                            key={it.id}
+                                            onClick={() => onPickSearch(it)}
+                                            className="w-full text-left flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 border-b border-slate-100 last:border-none cursor-pointer"
+                                        >
+                                            <i className="fa-solid fa-location-dot text-blue-600" />
+                                            <div className="min-w-0">
+                                                <div className="text-sm font-bold text-slate-900 truncate">{it.name}</div>
+                                                <div className="text-xs text-slate-500 truncate">{it.sub}</div>
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
+
+                {/* Area Hotels Quick Pill after picking a searched place */}
+                {areaPlace && !hotelsOpen && (
+                    <div className="flex items-center justify-center gap-1.5">
+                        <button
+                            onClick={() => { setDrawerTab('hotels'); setHotelsOpen(true); setTrayOpen(false); }}
+                            className="px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-md flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <i className="fa-solid fa-hotel" />
+                            <span>
+                                {areaNearbyMatches.length > 0
+                                    ? `${areaNearbyMatches.length} Hotel${areaNearbyMatches.length > 1 ? 's' : ''} near ${areaPlace.name}`
+                                    : `See Hotels near ${areaPlace.name}`}
+                            </span>
+                        </button>
+                        <button
+                            onClick={() => setAreaPlace(null)}
+                            className="w-6 h-6 rounded-full bg-white/95 hover:bg-red-100 text-slate-600 hover:text-red-700 text-xs shadow border border-slate-200 flex items-center justify-center cursor-pointer"
+                            title="Clear area filter"
+                        >
+                            <i className="fa-solid fa-xmark" />
+                        </button>
+                    </div>
+                )}
 
                 {/* Collapsible Smart Travel Tray */}
                 {trayOpen && (
@@ -1328,7 +1555,7 @@ export default function PublicMap() {
 
             {/* PUBLIC HOTELS & TOURIST DESTINATIONS DRAWER (NO ADMIN UI!) */}
             {hotelsOpen && (
-                <div className="absolute top-[68px] left-1/2 -translate-x-1/2 z-[1001] w-[96%] max-w-[630px] max-h-[calc(100vh-88px)] bg-white/98 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+                <div className="absolute top-[68px] left-1/2 -translate-x-1/2 z-[1001] w-[96%] max-w-[630px] max-h-[calc(100dvh-88px)] bg-white/98 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
                     <div className="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
                             <button
@@ -1443,31 +1670,64 @@ export default function PublicMap() {
                             </div>
                         ) : (
                             <>
-                                <div className="flex items-center justify-between">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="text-xs font-extrabold uppercase text-slate-500">
-                                        Select Hotel / Mid-Point ({hotels.length})
+                                        {areaPlace
+                                            ? areaNearbyMatches.length > 0
+                                                ? `Hotels near ${areaPlace.name} (${displayedHotels.length})`
+                                                : `No hotels within 35 km of ${areaPlace.name} — All by distance`
+                                            : `Select Hotel / Mid-Point (${displayedHotels.length})`}
                                     </span>
-                                    {selectedHotel && (
-                                        <div className="flex items-center gap-1.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {areaPlace && (
                                             <button
-                                                onClick={() => { switchMode('two'); setHotelsOpen(false); }}
-                                                className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold cursor-pointer flex items-center gap-1"
-                                                title="Pick any 2 places inside or around this circle"
+                                                onClick={() => setAreaPlace(null)}
+                                                className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold cursor-pointer"
                                             >
-                                                <i className="fa-solid fa-arrows-left-right" /> Pick 2 Places
+                                                Show All ({hotels.length})
                                             </button>
-                                            <button
-                                                onClick={clearHotelExplore}
-                                                className="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-bold cursor-pointer"
-                                            >
-                                                Clear Circle
-                                            </button>
-                                        </div>
+                                        )}
+                                        {selectedHotel && (
+                                            <>
+                                                <button
+                                                    onClick={() => { switchMode('two'); setHotelsOpen(false); }}
+                                                    className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold cursor-pointer flex items-center gap-1"
+                                                    title="Pick any 2 places inside or around this circle"
+                                                >
+                                                    <i className="fa-solid fa-arrows-left-right" /> Pick 2 Places
+                                                </button>
+                                                <button
+                                                    onClick={clearHotelExplore}
+                                                    className="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-bold cursor-pointer"
+                                                >
+                                                    Clear Circle
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="relative">
+                                    <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2" />
+                                    <input
+                                        type="text"
+                                        value={hotelFilter}
+                                        onChange={(e) => setHotelFilter(e.target.value)}
+                                        placeholder="Filter hotels by city, area, or name (e.g. Kandy, Galle)..."
+                                        className="w-full pl-8 pr-8 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:border-amber-500"
+                                    />
+                                    {hotelFilter && (
+                                        <button
+                                            onClick={() => setHotelFilter('')}
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs cursor-pointer"
+                                        >
+                                            <i className="fa-solid fa-xmark" />
+                                        </button>
                                     )}
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    {hotels.map((h) => {
+                                    {displayedHotels.map((h) => {
                                         const isSel = selectedHotel && String(selectedHotel.id) === String(h.id);
                                         return (
                                             <div
@@ -1503,8 +1763,15 @@ export default function PublicMap() {
                                                 </div>
                                                 <div className="p-2.5 flex-1 flex flex-col gap-1">
                                                     <div className="text-sm font-extrabold text-slate-900 truncate">{h.name}</div>
-                                                    <div className="text-xs font-semibold text-slate-500">
-                                                        <i className="fa-solid fa-location-dot text-amber-600" /> {h.city || `${h.lat.toFixed(3)}, ${h.lng.toFixed(3)}`}
+                                                    <div className="text-xs font-semibold text-slate-500 flex items-center justify-between gap-1">
+                                                        <span className="truncate">
+                                                            <i className="fa-solid fa-location-dot text-amber-600" /> {h.city || `${h.lat.toFixed(3)}, ${h.lng.toFixed(3)}`}
+                                                        </span>
+                                                        {areaPlace && h._distToArea !== null && (
+                                                            <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded shrink-0">
+                                                                {fmtDist(h._distToArea)}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                     {Array.isArray(h.amenities) && h.amenities.length > 0 && (
                                                         <div className="flex flex-wrap gap-1 pt-0.5">
@@ -1684,7 +1951,7 @@ export default function PublicMap() {
             {cardVisible && (
                 <div
                     className={`absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] w-[96%] max-w-[580px] bg-white/98 rounded-2xl shadow-2xl border border-slate-200 flex flex-col transition-all ${
-                        cardMin ? 'px-4 py-2.5 cursor-pointer' : 'p-4 gap-3 max-h-[75vh] overflow-y-auto'
+                        cardMin ? 'px-4 py-2.5 cursor-pointer' : 'p-4 gap-3 max-h-[75dvh] overflow-y-auto'
                     }`}
                     onClick={() => { if (cardMin) setCardMin(false); }}
                 >

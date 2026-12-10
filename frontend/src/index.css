@@ -80,3 +80,9 @@ html, body, #root {
     background: #10b981;
     animation: blinkDot 1.5s infinite;
 }
+
+@media (max-width: 768px) {
+    .leaflet-top.leaflet-left {
+        top: 64px;
+    }
+}
