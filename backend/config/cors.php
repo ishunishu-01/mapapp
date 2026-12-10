@@ -13,7 +13,10 @@ return [
       'http://localhost',
       'https://localhost',
   ],
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => [
+        '#^http://192\.168\.\d+\.\d+(:\d+)?$#',
+        '#^http://10\.\d+\.\d+\.\d+(:\d+)?$#',
+    ],
     'allowed_headers' => ['*'],
     'exposed_headers' => [],
     'max_age' => 0,
