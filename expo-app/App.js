@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -28,23 +28,158 @@ function getDefaultAppUrl() {
   return 'http://192.168.1.7:5173';
 }
 
+// Bridges native Expo GPS into browser navigator.geolocation so GPS works over LAN http://
+const GEOLOCATION_BRIDGE_JS = `
+(function () {
+  var nextId = 1;
+  var watchers = {};
+  var oneShots = [];
+  window.__expoLastPos = null;
+
+  function notifyAll(pos) {
+    window.__expoLastPos = pos;
+    Object.keys(watchers).forEach(function (id) {
+      try { watchers[id].success(pos); } catch (e) {}
+    });
+    while (oneShots.length > 0) {
+      var cb = oneShots.shift();
+      try { cb.success(pos); } catch (e) {}
+    }
+  }
+
+  function notifyError(err) {
+    Object.keys(watchers).forEach(function (id) {
+      try { if (watchers[id].error) watchers[id].error(err); } catch (e) {}
+    });
+    while (oneShots.length > 0) {
+      var cb = oneShots.shift();
+      try { if (cb.error) cb.error(err); } catch (e) {}
+    }
+  }
+
+  window.__expoReceiveLocation = notifyAll;
+  window.__expoReceiveLocationError = notifyError;
+
+  var geoShim = {
+    getCurrentPosition: function (success, error) {
+      if (window.__expoLastPos) {
+        setTimeout(function () { success(window.__expoLastPos); }, 0);
+        return;
+      }
+      oneShots.push({ success: success, error: error });
+      try {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'REQUEST_GEO' }));
+      } catch (e) {}
+    },
+    watchPosition: function (success, error) {
+      var id = nextId++;
+      watchers[id] = { success: success, error: error };
+      if (window.__expoLastPos) {
+        setTimeout(function () { success(window.__expoLastPos); }, 0);
+      }
+      try {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'REQUEST_GEO' }));
+      } catch (e) {}
+      return id;
+    },
+    clearWatch: function (id) {
+      delete watchers[id];
+    }
+  };
+
+  try {
+    Object.defineProperty(navigator, 'geolocation', {
+      value: geoShim,
+      configurable: true,
+      writable: true
+    });
+  } catch (e) {
+    navigator.geolocation = geoShim;
+  }
+})();
+true;
+`;
+
+function formatGeoPosition(loc) {
+  return {
+    coords: {
+      latitude: loc.coords.latitude,
+      longitude: loc.coords.longitude,
+      accuracy: loc.coords.accuracy ?? 15,
+      altitude: loc.coords.altitude ?? null,
+      altitudeAccuracy: loc.coords.altitudeAccuracy ?? null,
+      heading: loc.coords.heading ?? null,
+      speed: loc.coords.speed ?? null,
+    },
+    timestamp: loc.timestamp ?? Date.now(),
+  };
+}
+
 function TravelMapApp() {
   const webViewRef = useRef(null);
+  const latestPosRef = useRef(null);
   const [url, setUrl] = useState(getDefaultAppUrl);
   const [urlInput, setUrlInput] = useState(getDefaultAppUrl);
   const [canGoBack, setCanGoBack] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
 
+  const pushPositionToWebView = useCallback((pos) => {
+    if (!pos || !webViewRef.current) return;
+    const payload = JSON.stringify(pos);
+    webViewRef.current.injectJavaScript(
+      `window.__expoReceiveLocation && window.__expoReceiveLocation(${payload}); true;`
+    );
+  }, []);
+
   useEffect(() => {
+    let subscription = null;
+    let active = true;
+
     (async () => {
       try {
-        await Location.requestForegroundPermissionsAsync();
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted' || !active) {
+          if (active && webViewRef.current) {
+            webViewRef.current.injectJavaScript(
+              `window.__expoReceiveLocationError && window.__expoReceiveLocationError({ code: 1, message: 'Location permission denied' }); true;`
+            );
+          }
+          return;
+        }
+
+        // Instant fix from last known position if available
+        const lastKnown = await Location.getLastKnownPositionAsync();
+        if (lastKnown && active) {
+          const pos = formatGeoPosition(lastKnown);
+          latestPosRef.current = pos;
+          pushPositionToWebView(pos);
+        }
+
+        // Live GPS updates
+        subscription = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 3000,
+            distanceInterval: 5,
+          },
+          (loc) => {
+            if (!active) return;
+            const pos = formatGeoPosition(loc);
+            latestPosRef.current = pos;
+            pushPositionToWebView(pos);
+          }
+        );
       } catch {
-        // Ignore if user declines location permission
+        // Ignore if GPS hardware/service is turned off
       }
     })();
-  }, []);
+
+    return () => {
+      active = false;
+      subscription?.remove();
+    };
+  }, [pushPositionToWebView]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -57,6 +192,29 @@ function TravelMapApp() {
     });
     return () => sub.remove();
   }, [canGoBack]);
+
+  const handleWebViewMessage = useCallback(
+    async (event) => {
+      try {
+        const msg = JSON.parse(event.nativeEvent.data);
+        if (msg?.type === 'REQUEST_GEO') {
+          if (latestPosRef.current) {
+            pushPositionToWebView(latestPosRef.current);
+          } else {
+            const loc = await Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.Balanced,
+            });
+            const pos = formatGeoPosition(loc);
+            latestPosRef.current = pos;
+            pushPositionToWebView(pos);
+          }
+        }
+      } catch {
+        // Ignore non-JSON messages
+      }
+    },
+    [pushPositionToWebView]
+  );
 
   const handleRetry = () => {
     const cleaned = urlInput.trim();
@@ -105,9 +263,16 @@ function TravelMapApp() {
             allowsBackForwardNavigationGestures
             mixedContentMode="always"
             originWhitelist={['*']}
+            injectedJavaScriptBeforeContentLoaded={GEOLOCATION_BRIDGE_JS}
+            onMessage={handleWebViewMessage}
             onNavigationStateChange={(nav) => setCanGoBack(nav.canGoBack)}
             onLoadStart={() => setLoading(true)}
-            onLoadEnd={() => setLoading(false)}
+            onLoadEnd={() => {
+              setLoading(false);
+              if (latestPosRef.current) {
+                pushPositionToWebView(latestPosRef.current);
+              }
+            }}
             onError={(syntheticEvent) => {
               const { description } = syntheticEvent.nativeEvent;
               setLoading(false);
