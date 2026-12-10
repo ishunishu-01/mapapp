@@ -9,6 +9,9 @@
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
     "@fortawesome/fontawesome-free": "^7.1.0",
     "axios": "^1.11.0",
     "leaflet": "^1.9.4",

@@ -1,0 +1,9 @@
+{
+  "appId": "com.travelmap.app",
+  "appName": "TravelMap Sri Lanka",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}
