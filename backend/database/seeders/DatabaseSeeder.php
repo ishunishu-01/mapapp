@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Hotel;
 use App\Models\HotelPackage;
+use App\Models\HotelPost;
 use App\Models\TouristSpot;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -125,6 +126,16 @@ class DatabaseSeeder extends Seeder
                 'included_things' => 'Daily Breakfast, Pool & Spa Access, Guided Kandy Temple Shuttle',
                 'photo_url' => $ownerHotel->photo_url,
                 'description' => 'Relaxing 2-night stay with complimentary breakfast and cultural city tour transport.',
+                'is_active' => true,
+            ]);
+        }
+
+        if ($ownerHotel && HotelPost::where('hotel_id', $ownerHotel->id)->count() === 0 && !empty($ownerHotel->photo_url)) {
+            HotelPost::create([
+                'hotel_id' => $ownerHotel->id,
+                'title' => 'Welcome to ' . $ownerHotel->name,
+                'image_url' => $ownerHotel->photo_url,
+                'caption' => 'Explore our peaceful rooms, hillside views, and Sri Lankan hospitality.',
                 'is_active' => true,
             ]);
         }

@@ -105,6 +105,7 @@ export default function PublicMap() {
     const [searchHotelMatches, setSearchHotelMatches] = useState([]);
     const [areaPlace, setAreaPlace] = useState(null); // { name, lat, lng }
     const [hotelFilter, setHotelFilter] = useState('');
+    const [lightboxPost, setLightboxPost] = useState(null);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const suppressSearchRef = useRef(false);
     const [status, setStatus] = useState({ msg: 'Waiting for GPS...', kind: '' });
@@ -311,15 +312,17 @@ export default function PublicMap() {
             const m = L.marker([h.lat, h.lng], { icon }).addTo(map);
             const price = h.price_lkr > 0 ? `LKR ${Number(h.price_lkr).toLocaleString()}/night` : h.category;
             const pkgCount = Array.isArray(h.packages) ? h.packages.length : 0;
+            const postCount = Array.isArray(h.posts) ? h.posts.length : 0;
             const amList = Array.isArray(h.amenities) ? h.amenities.slice(0, 3).join(' · ') : '';
             m.bindPopup(`
                 <div style="max-width:225px;font-family:sans-serif">
                     <b style="font-size:13px;color:#0f172a">🏨 ${escHtml(h.name)}</b><br/>
                     <span style="font-size:11px;color:#b45309;font-weight:700">${escHtml(h.city || h.category)} · ${escHtml(price)}</span><br/>
                     ${pkgCount > 0 ? `<div style="margin-top:3px;font-size:11px;color:#047857;font-weight:700">🎁 ${pkgCount} Package${pkgCount > 1 ? 's' : ''} Available</div>` : ''}
+                    ${postCount > 0 ? `<div style="margin-top:2px;font-size:11px;color:#2563eb;font-weight:700">📸 ${postCount} Photo Post${postCount > 1 ? 's' : ''}</div>` : ''}
                     ${amList ? `<div style="margin-top:2px;font-size:10px;color:#475569">${escHtml(amList)}</div>` : ''}
                     <button id="pop-hotel-${h.id}" style="margin-top:6px;width:100%;padding:6px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;font-size:11px;cursor:pointer">
-                        Packages & Nearby Spots
+                        Photos, Packages & Nearby
                     </button>
                     <button id="pop-hotel-ab-${h.id}" style="margin-top:4px;width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#334155;font-weight:700;font-size:11px;cursor:pointer">
                         Pick as Point A / B
@@ -1755,11 +1758,18 @@ export default function PublicMap() {
                                                     <span className="absolute bottom-2 left-2 bg-white/90 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded">
                                                         {h.category}
                                                     </span>
-                                                    {Array.isArray(h.packages) && h.packages.length > 0 && (
-                                                        <span className="absolute top-2 left-2 bg-emerald-600/95 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
-                                                            {h.packages.length} Pkg{h.packages.length > 1 ? 's' : ''}
-                                                        </span>
-                                                    )}
+                                                    <div className="absolute top-2 left-2 flex items-center gap-1">
+                                                        {Array.isArray(h.packages) && h.packages.length > 0 && (
+                                                            <span className="bg-emerald-600/95 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                                                                {h.packages.length} Pkg{h.packages.length > 1 ? 's' : ''}
+                                                            </span>
+                                                        )}
+                                                        {Array.isArray(h.posts) && h.posts.length > 0 && (
+                                                            <span className="bg-blue-600/95 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                                                                📸 {h.posts.length}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                                 <div className="p-2.5 flex-1 flex flex-col gap-1">
                                                     <div className="text-sm font-extrabold text-slate-900 truncate">{h.name}</div>
@@ -1862,6 +1872,58 @@ export default function PublicMap() {
                                     ) : (
                                         <div className="text-[11px] text-slate-500 italic">
                                             No special packages posted by this hotel owner yet.
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* HOTEL PHOTO POSTS GALLERY */}
+                                <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-3 space-y-2.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="text-xs font-extrabold uppercase text-blue-950 flex items-center gap-1.5">
+                                            <i className="fa-solid fa-images text-blue-600" />
+                                            Hotel Photos & Posts ({Array.isArray(selectedHotel.posts) ? selectedHotel.posts.length : 0})
+                                        </div>
+                                        {Array.isArray(selectedHotel.posts) && selectedHotel.posts.length > 0 && (
+                                            <span className="text-[10px] font-semibold text-blue-700">Tap photo to enlarge</span>
+                                        )}
+                                    </div>
+
+                                    {Array.isArray(selectedHotel.posts) && selectedHotel.posts.length > 0 ? (
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                            {selectedHotel.posts.map((post) => (
+                                                <button
+                                                    key={post.id}
+                                                    type="button"
+                                                    onClick={() => setLightboxPost({ ...post, hotelName: selectedHotel.name })}
+                                                    className="text-left rounded-xl overflow-hidden bg-white border border-blue-200/80 hover:border-blue-500 transition flex flex-col cursor-pointer shadow-xs"
+                                                >
+                                                    <div className="h-24 w-full bg-slate-200 overflow-hidden">
+                                                        <img
+                                                            src={post.image_url}
+                                                            alt={post.title || selectedHotel.name}
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    </div>
+                                                    {(post.title || post.caption) && (
+                                                        <div className="p-1.5">
+                                                            {post.title && (
+                                                                <div className="text-[11px] font-extrabold text-slate-900 truncate">
+                                                                    {post.title}
+                                                                </div>
+                                                            )}
+                                                            {post.caption && (
+                                                                <div className="text-[10px] text-slate-600 line-clamp-2">
+                                                                    {post.caption}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="text-[11px] text-slate-500 italic">
+                                            No photo posts shared by this hotel owner yet.
                                         </div>
                                     )}
                                 </div>
@@ -2118,6 +2180,43 @@ export default function PublicMap() {
                             </div>
                         </>
                     )}
+                </div>
+            )}
+
+            {/* PHOTO POST LIGHTBOX MODAL */}
+            {lightboxPost && (
+                <div
+                    onClick={() => setLightboxPost(null)}
+                    className="fixed inset-0 z-[2000] bg-slate-950/85 flex items-center justify-center p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="max-w-lg w-full bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200"
+                    >
+                        <div className="relative bg-slate-900 max-h-[65dvh] flex items-center justify-center overflow-hidden">
+                            <img
+                                src={lightboxPost.image_url}
+                                alt={lightboxPost.title || lightboxPost.hotelName}
+                                className="w-full max-h-[65dvh] object-contain"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setLightboxPost(null)}
+                                className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-slate-950/75 hover:bg-red-600 text-white flex items-center justify-center text-sm cursor-pointer"
+                            >
+                                <i className="fa-solid fa-xmark" />
+                            </button>
+                        </div>
+                        <div className="p-4 space-y-1">
+                            <div className="text-[11px] font-bold uppercase text-blue-700">{lightboxPost.hotelName}</div>
+                            <div className="text-base font-extrabold text-slate-900">
+                                {lightboxPost.title || 'Hotel Photo Post'}
+                            </div>
+                            {lightboxPost.caption && (
+                                <p className="text-xs text-slate-600 leading-relaxed">{lightboxPost.caption}</p>
+                            )}
+                        </div>
+                    </div>
                 </div>
             )}
 

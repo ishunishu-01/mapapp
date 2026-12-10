@@ -47,5 +47,8 @@ Route::middleware(['auth:sanctum', 'hotel_owner'])->prefix('/owner')->group(func
     Route::post('/packages', [OwnerController::class, 'storePackage']);
     Route::put('/packages/{id}', [OwnerController::class, 'updatePackage']);
     Route::delete('/packages/{id}', [OwnerController::class, 'destroyPackage']);
+    Route::post('/posts', [OwnerController::class, 'storePost']);
+    Route::put('/posts/{id}', [OwnerController::class, 'updatePost']);
+    Route::delete('/posts/{id}', [OwnerController::class, 'destroyPost']);
     Route::post('/upload', [OwnerController::class, 'uploadPhoto']);
 });

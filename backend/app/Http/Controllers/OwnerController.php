@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Hotel;
 use App\Models\HotelPackage;
+use App\Models\HotelPost;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class OwnerController extends Controller
         }
 
         $token = $user->createToken('hotel-owner-token')->plainTextToken;
-        $hotel = $user->hotel()->with('packages')->first();
+        $hotel = $user->hotel()->with(['packages', 'posts'])->first();
 
         return response()->json([
             'ok' => true,
@@ -61,7 +62,7 @@ class OwnerController extends Controller
     public function dashboard(Request $request): JsonResponse
     {
         $user = $request->user();
-        $hotel = $user->hotel()->with('packages')->first();
+        $hotel = $user->hotel()->with(['packages', 'posts'])->first();
 
         return response()->json([
             'ok' => true,
@@ -94,8 +95,39 @@ class OwnerController extends Controller
 
         return response()->json([
             'ok' => true,
-            'hotel' => $hotel->fresh()->load('packages'),
+            'hotel' => $hotel->fresh()->load(['packages', 'posts']),
         ]);
+    }
+
+    public function storePost(Request $request): JsonResponse
+    {
+        $hotel = $this->ownedHotelOrAbort($request->user());
+        $data = $this->validatePost($request);
+        $data['hotel_id'] = $hotel->id;
+
+        $post = HotelPost::create($data);
+
+        return response()->json(['ok' => true, 'post' => $post], 201);
+    }
+
+    public function updatePost(Request $request, int $id): JsonResponse
+    {
+        $hotel = $this->ownedHotelOrAbort($request->user());
+        $post = HotelPost::where('hotel_id', $hotel->id)->findOrFail($id);
+
+        $data = $this->validatePost($request);
+        $post->update($data);
+
+        return response()->json(['ok' => true, 'post' => $post->fresh()]);
+    }
+
+    public function destroyPost(Request $request, int $id): JsonResponse
+    {
+        $hotel = $this->ownedHotelOrAbort($request->user());
+        $post = HotelPost::where('hotel_id', $hotel->id)->findOrFail($id);
+        $post->delete();
+
+        return response()->json(['ok' => true]);
     }
 
     public function storePackage(Request $request): JsonResponse
@@ -168,6 +200,21 @@ class OwnerController extends Controller
         ]);
 
         $data['duration'] = trim((string) ($data['duration'] ?? ''));
+        $data['is_active'] = array_key_exists('is_active', $data) ? (bool) $data['is_active'] : true;
+        return $data;
+    }
+
+    private function validatePost(Request $request): array
+    {
+        $data = $request->validate([
+            'title' => ['nullable', 'string', 'max:160'],
+            'image_url' => ['required', 'string', 'max:2000'],
+            'caption' => ['nullable', 'string', 'max:2000'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $data['title'] = trim((string) ($data['title'] ?? ''));
+        $data['image_url'] = trim((string) $data['image_url']);
         $data['is_active'] = array_key_exists('is_active', $data) ? (bool) $data['is_active'] : true;
         return $data;
     }

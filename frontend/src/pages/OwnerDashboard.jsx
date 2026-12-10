@@ -25,11 +25,19 @@ const EMPTY_PKG = {
     is_active: true,
 };
 
+const EMPTY_POST = {
+    title: '',
+    image_url: '',
+    caption: '',
+    is_active: true,
+};
+
 export default function OwnerDashboard() {
     const navigate = useNavigate();
     const [checkingAuth, setCheckingAuth] = useState(true);
     const [ownerUser, setOwnerUser] = useState(null);
     const [hotel, setHotel] = useState(null);
+    const [activeSection, setActiveSection] = useState('packages'); // 'packages' | 'posts'
     const [amenities, setAmenities] = useState([]);
     const [customThing, setCustomThing] = useState('');
     const [savingThings, setSavingThings] = useState(false);
@@ -37,6 +45,11 @@ export default function OwnerDashboard() {
     const [pkgForm, setPkgForm] = useState(EMPTY_PKG);
     const [editingPkgId, setEditingPkgId] = useState(null);
     const [savingPkg, setSavingPkg] = useState(false);
+
+    const [postForm, setPostForm] = useState(EMPTY_POST);
+    const [editingPostId, setEditingPostId] = useState(null);
+    const [savingPost, setSavingPost] = useState(false);
+
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const [findingPhoto, setFindingPhoto] = useState(false);
     const [msg, setMsg] = useState({ type: '', text: '' });
@@ -105,7 +118,7 @@ export default function OwnerDashboard() {
         }
     }
 
-    async function handlePackagePhotoUpload(e) {
+    async function uploadOwnerImage(e, onSuccessUrl, successText) {
         const file = e.target.files?.[0];
         if (!file) return;
         setUploadingPhoto(true);
@@ -117,8 +130,8 @@ export default function OwnerDashboard() {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             if (data.ok && data.url) {
-                setPkgForm((p) => ({ ...p, photo_url: data.url }));
-                setMsg({ type: 'ok', text: 'Package photo uploaded! Click Save Package to attach it.' });
+                onSuccessUrl(data.url);
+                setMsg({ type: 'ok', text: successText });
             }
         } catch (err) {
             setMsg({ type: 'err', text: err.response?.data?.message || 'Upload failed (max 5MB image).' });
@@ -219,6 +232,61 @@ export default function OwnerDashboard() {
         }
     }
 
+    async function handleSavePost(e) {
+        e.preventDefault();
+        if (!postForm.image_url.trim()) {
+            setMsg({ type: 'err', text: 'Please upload an image or paste an image URL first.' });
+            return;
+        }
+        setSavingPost(true);
+        setMsg({ type: '', text: '' });
+        try {
+            if (editingPostId) {
+                await ownerApi.put(`/owner/posts/${editingPostId}`, postForm);
+                setMsg({ type: 'ok', text: 'Photo post updated!' });
+            } else {
+                await ownerApi.post('/owner/posts', postForm);
+                setMsg({ type: 'ok', text: 'Photo post published! Visitors can now see it on the map.' });
+            }
+            setPostForm(EMPTY_POST);
+            setEditingPostId(null);
+            await loadDashboard();
+        } catch (err) {
+            const errs = err.response?.data?.errors;
+            const firstErr = errs ? Object.values(errs).flat()[0] : null;
+            setMsg({ type: 'err', text: firstErr || err.response?.data?.error || 'Could not save photo post.' });
+        } finally {
+            setSavingPost(false);
+        }
+    }
+
+    function startEditPost(post) {
+        setActiveSection('posts');
+        setEditingPostId(post.id);
+        setPostForm({
+            title: post.title || '',
+            image_url: post.image_url || '',
+            caption: post.caption || '',
+            is_active: post.is_active !== false,
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deletePost(post) {
+        if (!window.confirm(`Delete photo post "${post.title || 'this photo'}"?`)) return;
+        try {
+            await ownerApi.delete(`/owner/posts/${post.id}`);
+            if (editingPostId === post.id) {
+                setEditingPostId(null);
+                setPostForm(EMPTY_POST);
+            }
+            setMsg({ type: 'ok', text: 'Photo post deleted.' });
+            await loadDashboard();
+        } catch (err) {
+            setMsg({ type: 'err', text: err.response?.data?.error || 'Could not delete photo post.' });
+        }
+    }
+
     async function handleLogout() {
         try {
             await ownerApi.post('/logout');
@@ -238,6 +306,7 @@ export default function OwnerDashboard() {
     }
 
     const packages = hotel?.packages || [];
+    const posts = hotel?.posts || [];
 
     return (
         <div className="min-h-screen bg-slate-100 flex flex-col">
@@ -327,12 +396,201 @@ export default function OwnerDashboard() {
                                 </p>
                             </div>
                             <div className="text-right shrink-0">
-                                <div className="text-xs font-bold text-slate-700">{packages.length} Packages</div>
+                                <div className="text-xs font-bold text-slate-700">{packages.length} Packages · {posts.length} Photo Posts</div>
                                 <div className="text-[11px] text-slate-500">{amenities.length} Amenities / Things</div>
-                                <div className="text-[10px] text-slate-400 mt-1">Only you (not Admin) manage packages</div>
+                                <div className="text-[10px] text-slate-400 mt-1">Only you (not Admin) manage hotel posts & packages</div>
                             </div>
                         </section>
 
+                        {/* OWNER SECTION TABS */}
+                        <div className="flex gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs">
+                            <button
+                                type="button"
+                                onClick={() => setActiveSection('packages')}
+                                className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
+                                    activeSection === 'packages' ? 'bg-emerald-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                            >
+                                <i className="fa-solid fa-gift" /> Packages & Things ({packages.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveSection('posts')}
+                                className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
+                                    activeSection === 'posts' ? 'bg-blue-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                            >
+                                <i className="fa-solid fa-images" /> Photo Posts ({posts.length})
+                            </button>
+                        </div>
+
+                        {activeSection === 'posts' ? (
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                                <div className="lg:col-span-5">
+                                    <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                                        <div className="flex items-center justify-between mb-3">
+                                            <h3 className="text-sm font-extrabold text-slate-900">
+                                                <i className="fa-solid fa-camera text-blue-600 mr-1.5" />
+                                                {editingPostId ? 'Edit Photo Post' : 'Add Hotel Photo Post'}
+                                            </h3>
+                                            {editingPostId && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setEditingPostId(null); setPostForm(EMPTY_POST); }}
+                                                    className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                                                >
+                                                    Cancel Edit
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        <form onSubmit={handleSavePost} className="space-y-3">
+                                            <div>
+                                                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                                    <label className="block text-[11px] font-bold uppercase text-slate-600">
+                                                        Post Photo *
+                                                    </label>
+                                                    <label className="text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-0.5 rounded-full cursor-pointer">
+                                                        {uploadingPhoto ? 'Uploading...' : '📁 Upload from PC'}
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*"
+                                                            onChange={(e) =>
+                                                                uploadOwnerImage(
+                                                                    e,
+                                                                    (url) => setPostForm((p) => ({ ...p, image_url: url })),
+                                                                    'Photo uploaded! Add a caption and click Publish Photo Post.'
+                                                                )
+                                                            }
+                                                            disabled={uploadingPhoto}
+                                                            className="hidden"
+                                                        />
+                                                    </label>
+                                                </div>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={postForm.image_url}
+                                                    onChange={(e) => setPostForm({ ...postForm, image_url: e.target.value })}
+                                                    placeholder="Upload from PC or paste photo URL (https://...)"
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:border-blue-600"
+                                                />
+                                                {postForm.image_url && (
+                                                    <div className="mt-2 relative rounded-xl overflow-hidden border border-slate-200 h-40 bg-slate-100">
+                                                        <img
+                                                            src={postForm.image_url}
+                                                            alt="Post preview"
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                                                    Post Title
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={postForm.title}
+                                                    onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
+                                                    placeholder="e.g. Infinity Pool View, Deluxe Room, Dining Area"
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:border-blue-600"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                                                    Caption / Details
+                                                </label>
+                                                <textarea
+                                                    rows={3}
+                                                    value={postForm.caption}
+                                                    onChange={(e) => setPostForm({ ...postForm, caption: e.target.value })}
+                                                    placeholder="Write a short note about this photo for travelers..."
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:border-blue-600"
+                                                />
+                                            </div>
+
+                                            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={postForm.is_active}
+                                                    onChange={(e) => setPostForm({ ...postForm, is_active: e.target.checked })}
+                                                />
+                                                Visible to site visitors on the public map
+                                            </label>
+
+                                            <button
+                                                type="submit"
+                                                disabled={savingPost}
+                                                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold cursor-pointer shadow"
+                                            >
+                                                {savingPost ? 'Saving...' : editingPostId ? 'Update Photo Post' : 'Publish Photo Post'}
+                                            </button>
+                                        </form>
+                                    </section>
+                                </div>
+
+                                <div className="lg:col-span-7">
+                                    <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                                        <h3 className="text-sm font-extrabold text-slate-900 mb-3">
+                                            <i className="fa-solid fa-images text-blue-600 mr-1.5" />
+                                            Your Hotel Photo Posts ({posts.length})
+                                        </h3>
+
+                                        {posts.length === 0 ? (
+                                            <div className="py-12 text-center text-xs text-slate-400">
+                                                No photo posts uploaded yet. Use the form on the left to share photos of {hotel.name} with visitors.
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                {posts.map((post) => (
+                                                    <div key={post.id} className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col">
+                                                        <div className="h-40 bg-slate-200 relative overflow-hidden">
+                                                            <img src={post.image_url} alt={post.title || hotel.name} className="w-full h-full object-cover" />
+                                                            <span
+                                                                className={`absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full shadow ${
+                                                                    post.is_active
+                                                                        ? 'bg-emerald-600 text-white'
+                                                                        : 'bg-slate-700 text-white'
+                                                                }`}
+                                                            >
+                                                                {post.is_active ? 'Visible' : 'Hidden'}
+                                                            </span>
+                                                        </div>
+                                                        <div className="p-3 flex-1 flex flex-col gap-1">
+                                                            <div className="text-sm font-extrabold text-slate-900 truncate">
+                                                                {post.title || 'Hotel Photo'}
+                                                            </div>
+                                                            {post.caption && (
+                                                                <p className="text-xs text-slate-600 line-clamp-2">{post.caption}</p>
+                                                            )}
+                                                            <div className="mt-auto pt-2 flex gap-2">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => startEditPost(post)}
+                                                                    className="flex-1 py-1.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs font-bold cursor-pointer"
+                                                                >
+                                                                    <i className="fa-solid fa-pen mr-1" /> Edit
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => deletePost(post)}
+                                                                    className="flex-1 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold cursor-pointer"
+                                                                >
+                                                                    <i className="fa-solid fa-trash mr-1" /> Delete
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </section>
+                                </div>
+                            </div>
+                        ) : (
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                             {/* LEFT COLUMN: HOTEL THINGS + PACKAGE FORM */}
                             <div className="lg:col-span-5 space-y-4">
@@ -501,7 +759,13 @@ export default function OwnerDashboard() {
                                                         <input
                                                             type="file"
                                                             accept="image/*"
-                                                            onChange={handlePackagePhotoUpload}
+                                                            onChange={(e) =>
+                                                                uploadOwnerImage(
+                                                                    e,
+                                                                    (url) => setPkgForm((p) => ({ ...p, photo_url: url })),
+                                                                    'Package photo uploaded! Click Save Package to attach it.'
+                                                                )
+                                                            }
                                                             disabled={uploadingPhoto}
                                                             className="hidden"
                                                         />
@@ -645,6 +909,7 @@ export default function OwnerDashboard() {
                                 </section>
                             </div>
                         </div>
+                        )}
                     </>
                 )}
             </main>

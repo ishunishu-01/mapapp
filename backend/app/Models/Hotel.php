@@ -43,4 +43,9 @@ class Hotel extends Model
     {
         return $this->hasMany(HotelPackage::class, 'hotel_id')->orderByDesc('id');
     }
+
+    public function posts(): HasMany
+    {
+        return $this->hasMany(HotelPost::class, 'hotel_id')->orderByDesc('id');
+    }
 }

@@ -16,6 +16,7 @@ class PublicMapController extends Controller
         $hotels = Hotel::with([
             'owner:id,name',
             'packages' => fn ($q) => $q->where('is_active', true)->orderByDesc('id'),
+            'posts' => fn ($q) => $q->where('is_active', true)->orderByDesc('id'),
         ])->orderByDesc('id')->get();
 
         return response()->json([
